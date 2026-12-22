@@ -29,6 +29,10 @@ jobs:
         shell: powershell
         timeout-minutes: 4
         run: .\tests\Startup.ps1
+      - name: Check imported web content, range streaming and input in WebView2
+        shell: cmd
+        timeout-minutes: 3
+        run: cargo test --locked --release --target x86_64-pc-windows-msvc --bin Minazuki webview_import_and_input -- --ignored --nocapture
       - name: Package the tested installer, source and checksums
         shell: pwsh
         run: |

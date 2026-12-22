@@ -206,6 +206,9 @@ impl Page {
                 last: String::new(),
             };
             let core = &page.core;
+            #[cfg(test)]
+            let web = Path::new(env!("CARGO_MANIFEST_DIR"));
+            #[cfg(not(test))]
             let web = std::env::current_exe()?
                 .parent()
                 .context("Missing program directory")?
@@ -444,3 +447,6 @@ impl Drop for Page {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

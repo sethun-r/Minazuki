@@ -27,7 +27,13 @@ The build runs the Rust tests and compiles the native application using Cargo.lo
 
 Run **cargo test --locked** for portable tests of power mode selection, v1 settings, media timing, FFT, mouse routing, range parsing, imports and isolation. Windows builds additionally exercise the native COM stream and loopback sample formats.
 
-The Windows workflow installs a checksum-verified v1.1.1 fixture from Git history on a clean hosted runner, opens settings, seeds a wallpaper library and upgrades the running application. It verifies that the installed app matches the build and that normal launch and a second launch after tray startup both reach a responsive settings page. It checks graceful shutdown and compares the settings and wallpaper hashes. The test is restricted to an isolated GitHub-hosted Windows runner.
+The Windows workflow installs a checksum-verified v1.1.1 fixture from Git history on a clean hosted runner, opens settings, seeds a wallpaper library and upgrades the running application. It verifies that the installed app matches the build and that normal launch and a second launch after tray startup both reach a responsive settings page. It checks graceful shutdown and compares the settings and wallpaper hashes. The installer test is restricted to an isolated GitHub-hosted Windows runner.
+
+An additional Windows integration test opens the real wallpaper page in a WebView2 window with an isolated data folder. It imports a local .web file, verifies the contents of a byte-range response and dispatches a drag and click through the native Rust route. It does not replace the desktop. Run it on a Windows desktop with WebView2 installed.
+
+~~~bat
+cargo test --locked --release --target x86_64-pc-windows-msvc --bin Minazuki webview_import_and_input -- --ignored --nocapture
+~~~
 
 ## Browser integration
 

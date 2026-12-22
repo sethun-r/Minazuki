@@ -177,7 +177,7 @@ pub enum Mode {
 }
 impl Mode {
     pub fn from_asus(n: u32) -> Self {
-        if n & 0x10000 == 0 {
+        if n & 0x10000 == 0 || n >= 0x80000000 {
             return Self::Unknown;
         }
         match n & 0xffff {

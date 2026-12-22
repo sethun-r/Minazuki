@@ -76,6 +76,7 @@ fn mode_selection_and_learning() {
         (65537, Mode::Turbo),
         (65538, Mode::Silent),
         (0xfffffffe, Mode::Unknown),
+        (0x80010001, Mode::Unknown),
     ] {
         assert_eq!(Mode::from_asus(raw), mode)
     }
