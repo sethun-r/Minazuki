@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Mouse test</title>
+<style>
+  body{margin:0;background:#0c101a;color:#f6f5f9;font:500 clamp(12px,2.6vw,28px)/1.4 "Segoe UI",sans-serif;overflow:hidden;user-select:none}
+  main{position:fixed;inset:0;background:radial-gradient(circle at var(--x,50%) var(--y,25%),#a7324c94,transparent 42%),radial-gradient(#e3efff24 1px,transparent 1px);background-size:100% 100%,20px 20px;display:grid;place-content:center;text-align:center;touch-action:none}
+  b{font-size:clamp(16px,4vw,54px);letter-spacing:-.02em}
+  output{color:#fdb7c6;font-variant-numeric:tabular-nums}
+  i{position:fixed;pointer-events:none;width:32px;height:32px;border:2px solid #ff94ad;left:var(--x,50%);top:var(--y,25%);border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 24px #eb335b88}
+  .held i{width:52px;height:52px;background:#ff587744;border-color:white}
+</style>
+<main>
+  <b>Move, click or drag</b>
+  <output>Waiting for the mouse</output>
+  <i></i>
+</main>
+<script>
+  const stage=document.querySelector('main'),reading=document.querySelector('output');
+  let clicks=0;
+  function show(e){
+    stage.style.setProperty('--x',e.clientX+'px');
+    stage.style.setProperty('--y',e.clientY+'px');
+    stage.classList.toggle('held',!!(e.buttons&1));
+    reading.textContent=(e.buttons&1?'Dragging':'Pointer')+'  '+e.clientX+', '+e.clientY+'   ·   Clicks '+clicks;
+  }
+  stage.onpointerdown=e=>{stage.setPointerCapture(e.pointerId);show(e);};
+  stage.onpointermove=stage.onpointerup=stage.onpointercancel=show;
+  stage.onclick=e=>{clicks++;show(e);};
+</script>
+</html>

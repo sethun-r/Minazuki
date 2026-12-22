@@ -1,0 +1,105 @@
+MINAZUKI 1.2   /   Windows 11 x64
+
+INSTALL OR UPDATE
+1. Extract the ZIP. Open Minazuki-Setup.exe and finish setup.
+   Install over 1.0 or 1.1 to keep your settings and imported wallpapers.
+2. Leave Open Minazuki checked. It puts the wallpaper behind the icons on
+   your main display. Exit any other live wallpaper app using that screen.
+3. Plug in your ASUS laptop. Change modes in Armoury Crate or with Fn + F5.
+   Watch Detected mode in Minazuki as you switch.
+
+ADD YOUR OWN LIVE WALLPAPER
+1. Open Wallpapers > Add wallpaper. Select one or more files.
+2. Select an item to preview it. Set the brightness, and for videos,
+   playback speed (25% to 300%) and fit. Videos loop with audio muted.
+3. Click Use for all modes, or pick different wallpapers from the Silent,
+   Performance and Turbo menus. Changes save automatically.
+4. To give an imported wallpaper the original power-color effect, turn on
+   Grayscale in Silent, red in Turbo. Otherwise it keeps its own colors.
+5. To restore the original scene, select Minazuki and Use for all modes.
+
+MOUSE INTERACTION
+Select a wallpaper under Wallpapers. The built-in Minazuki scene always
+ignores mouse input and changes with your power mode. Every import has a
+Mouse interaction switch. It starts on, including for older imports.
+Each choice is saved separately and applies to the preview and desktop.
+
+Interactive web wallpapers can respond to movement, primary clicks and
+dragging. Try the preview, then use an empty area of the desktop. Windows
+keeps its normal desktop gestures, including drag-to-select. Right-click
+is reserved for Explorer. No keyboard input is sent to the desktop wallpaper.
+Turning on mouse interaction cannot add controls to a picture or video.
+
+To check the switch, add Source\examples\Mouse-Test.web as a wallpaper.
+Try moving, clicking and dragging. The ring should follow your pointer.
+Turn Mouse interaction off and repeat. The ring should stop responding.
+
+SUPPORTED FILES
+H.264 MP4 or M4V and WebM are suitable for looping video. Codec support
+depends on your WebView2 and Windows installation. Animated GIF, WebP,
+APNG, PNG, JPG and JPEG files are also accepted. Video speed applies only
+to videos. Animated images keep their own timing.
+
+For an offline web wallpaper, select a self-contained HTML file or a ZIP
+with index.html and its assets. The .web extension is accepted for both
+HTML and ZIP content. A ZIP may contain a nested project folder,
+a project.json or LivelyInfo.json entry point, or a video wallpaper. Import
+web projects from sources you trust. External sites, executable wallpapers
+and proprietary scene packages are unsupported. Some web projects need
+special wallpaper-engine APIs, internet access or unsupported assets and may
+not render. Pausing is best effort for custom script timers and web projects.
+Limits are 500 wallpapers, 4096 entries per ZIP and 2 GB extracted per ZIP.
+
+Minazuki stores local copies under %LOCALAPPDATA%\Minazuki\Wallpapers.
+Make sure you have enough free space. Keep your original files elsewhere.
+Remove deletes only the selected local copy. If its wallpaper was assigned
+to a mode, that mode goes back to the built-in animation.
+
+BUILT-IN MINAZUKI
+Silent fades to black and white. Turbo starts the red animation.
+Performance uses black and white by default. Under Power sync, you can
+choose red or keep the previous color for Performance. The app only reads
+power settings. It never switches your laptop's mode.
+
+EDIT
+Open Minazuki from the tray, the desktop shortcut or the Start menu.
+Appearance changes take effect immediately and save automatically.
+Animation speed controls motion. Transition speed controls the change of
+color. At 100%, red opens in 3.5 seconds and fades out in 2.5 seconds.
+At 200%, each transition takes half as long. Double-click a slider to reset.
+Original color accents brings back the subtle tint and red blade in Silent.
+The Live, Silent and Turbo buttons affect only the preview. The desktop
+always follows your detected mode. Limit FPS to 30 to reduce graphics use.
+
+CLOSE OR REMOVE
+Closing settings leaves the app in the tray. Start with Windows is on at
+first install. It launches in the background when you sign in. If you turn
+it off, the app remembers that choice. Right-click the tray icon to pause,
+restart the wallpaper or exit and reveal your usual Windows background.
+Use Windows Settings > Apps > Installed apps to uninstall Minazuki Live
+Wallpaper. Uninstall removes shortcuts, startup entry, preferences and
+imported copies. Your original files remain untouched.
+
+IF THE MODE DOES NOT CHANGE
+Open Power sync. Check Power plan, ASUS firmware and Windows power mode.
+If a reading changes but the detected mode is wrong, select Automatic.
+Switch to Silent, wait for the readings to settle and select Learn Silent.
+Switch to Turbo, wait again and select Learn Turbo. Clear matches undoes this.
+You can also choose an individual detection source. Some ASUS models restrict
+firmware access. Missing firmware data is fine if the power plan changes.
+If all three readings stay identical, the app cannot tell those modes apart.
+If no mode is readable, the app keeps the last color, starting in monochrome.
+
+IF THE WALLPAPER IS BLANK
+Close any other live wallpaper app. Use the tray menu to restart the wallpaper.
+If the preview moves but the desktop stays blank, open Power sync > Desktop
+compatibility and switch on the alternate desktop layer. This app uses the
+Windows Explorer desktop, which can change between Windows releases.
+Requires .NET Framework 4.8 or later, a WebGL 2 capable graphics driver and
+Microsoft Edge WebView2 Runtime. For a missing runtime, use Microsoft's
+Evergreen installer at https://developer.microsoft.com/microsoft-edge/webview2/
+App log and preferences are in %LOCALAPPDATA%\Minazuki.
+
+This is a personal, unsigned build. Windows may show an unknown publisher
+warning. The optional Source folder includes the editable code and tests.
+No other wallpaper software, account or web server is needed.

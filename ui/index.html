@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.paper.example; media-src https://*.paper.example; frame-src https://*.paper.example; base-uri 'none'; form-action 'none'">
+<title>Minazuki settings</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+ <img src="mark.svg" width="42" height="42" alt="">
+ <h1>Minazuki</h1>
+ <span id="save" aria-live="polite"></span>
+ <div class="spacer"></div>
+ <span id="state">Connecting</span>
+ <button class="action" id="pause"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M3 2h3v12H3zm7 0h3v12h-3z"/></svg><span>Pause</span></button>
+</header>
+<main>
+ <section class="left">
+  <div class="showcase">
+   <div class="screen">
+    <canvas data-preview aria-label="Live preview of the wallpaper"></canvas>
+    <p hidden id="previewError"></p>
+   </div>
+   <div class="previewBar">
+    <span id="previewName">Preview</span>
+    <div class="segment" role="group" aria-label="Preview only">
+     <button data-view="auto" aria-pressed="true">Live</button>
+     <button data-view="mono" aria-pressed="false" id="normal">Silent</button>
+     <button data-view="red" aria-pressed="false">Turbo</button>
+    </div>
+   </div>
+  </div>
+  <div class="modeBox">
+   <div class="modeLabel"><span class="eyebrow">Detected mode</span>
+    <button class="link" id="check">Power sync <svg aria-hidden="true" width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 10l8-8M3 2h7v7"/></svg></button></div>
+   <div class="current"><strong id="mode">Checking</strong><span class="arrow">→</span><strong id="look">Monochrome</strong></div>
+   <p id="source">Reading your power settings…</p>
+  </div>
+  <div class="bottom">
+   <label class="switchrow"><span>Start with Windows</span><input id="startup" type="checkbox" role="switch"></label>
+   <label class="switchrow"><span>Pause during full-screen apps</span><input id="pauseFull" type="checkbox" role="switch"></label>
+   <p class="foot">Close this window to keep the wallpaper running in the system tray.</p>
+  </div>
+ </section>
+ <section class="right">
+  <nav aria-label="Settings">
+   <button data-tab="papers" aria-pressed="true">Wallpapers</button>
+   <button data-tab="art" aria-pressed="false">Appearance</button>
+   <button data-tab="sync" aria-pressed="false">Power sync</button>
+   <div class="spacer"></div>
+   <button id="reset" hidden class="link" title="Restore the original slider values and grayscale mode">Reset</button>
+  </nav>
+  <div id="papers">
+   <div class="pair libraryHead"><h2>My wallpapers</h2><button id="add" class="action"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 2v12M2 8h12"/></svg><span>Add wallpaper</span></button></div>
+   <p class="formats">Choose a video, image, HTML, .web or ZIP project.</p>
+   <div class="picker" id="collection" role="group" aria-label="Choose a wallpaper to preview"></div>
+   <div id="editor">
+    <div class="pair selectedHeader"><b id="selectedName">Minazuki</b><button class="link" id="remove" hidden>Remove</button></div>
+    <p id="originalHint">Mouse interaction is off for Minazuki. Your power mode controls the animation.</p>
+    <div hidden id="mediaControls">
+     <label class="switchrow" id="mouseRow"><span>Mouse interaction</span><input id="mouseInteraction" type="checkbox" role="switch" aria-describedby="mouseHint"></label>
+     <p id="mouseHint"></p>
+     <div class="slider" id="rateRow"><label for="rate">Video speed</label><input id="rate" type="range" min="25" max="300" step="5"><output for="rate" id="rateValue"></output></div>
+     <div class="slider"><label for="mediaLight">Brightness</label><input id="mediaLight" type="range" min="10" max="180"><output for="mediaLight" id="mediaLightValue"></output></div>
+     <label id="fitRow" class="pair"><span>Screen fit</span><select id="fit"><option value="cover">Fill and crop</option><option value="contain">Fit entire image</option><option value="fill">Stretch</option></select></label>
+     <label class="switchrow"><span>Grayscale in Silent, red in Turbo</span><input id="colors" type="checkbox" role="switch"></label>
+    </div>
+    <button class="action" id="useAll">Use for all modes</button>
+   </div>
+   <div class="pair assignHead"><h2>Wallpaper by power mode</h2></div>
+   <div class="assignments">
+    <label class="pair"><span>Silent</span><select id="silentPaper" aria-label="Silent wallpaper"></select></label>
+    <label class="pair"><span>Performance</span><select id="performancePaper" aria-label="Performance wallpaper"></select></label>
+    <label class="pair"><span>Turbo</span><select id="turboPaper" aria-label="Turbo wallpaper"></select></label>
+   </div>
+   <p class="mutedTip">Selections apply immediately. Videos loop with sound off.</p>
+  </div>
+  <div id="art" hidden>
+   <p id="appearanceHint" hidden>These controls adjust the built-in Minazuki animation. Select an import under Wallpapers to edit it.</p>
+   <div id="sliders"></div>
+   <label class="switchrow accents"><span>Original color accents in Silent</span><input id="accents" role="switch" type="checkbox"></label>
+  </div>
+  <div id="sync" hidden>
+   <h2>Armoury Crate · Color settings</h2>
+   <p>Use <kbd>Fn</kbd> + <kbd>F5</kbd> or Armoury Crate to switch modes. Plug in the charger to use Turbo.</p>
+   <p id="customRule" hidden>These colors apply to Minazuki and imports with the grayscale and red option switched on.</p>
+   <div class="mapping">
+    <div class="pair"><span>Silent</span><span id="silentRule">Monochrome</span></div>
+    <div class="pair"><span>Turbo</span><span class="red">Red</span></div>
+    <label class="pair"><span>Performance</span><select id="performance"><option value="mono">Monochrome</option><option value="red">Red</option><option value="hold">Keep last color</option></select></label>
+   </div>
+   <div class="pair block"><h2>Detection</h2><select id="sourceSelect" aria-label="Detection source"><option value="auto">Automatic</option><option value="plan">Power plan</option><option value="asus">ASUS firmware</option><option value="windows">Windows power mode</option></select></div>
+   <dl>
+    <dt>Power plan</dt><dd id="plan"></dd>
+    <dt>ASUS firmware</dt><dd id="firmware"></dd>
+    <dt>Windows power mode</dt><dd id="overlay"></dd>
+   </dl>
+   <div class="pair block"><h2>Learn your modes</h2><button id="clear" class="link">Clear matches</button></div>
+   <p>If detection is wrong, switch to Silent, wait for the readings above to settle, then choose Learn Silent. Repeat for Turbo.</p>
+   <div class="learn">
+    <button id="learnSilent" class="action">Learn Silent</button>
+    <button id="learnTurbo" class="action">Learn Turbo</button>
+   </div>
+   <details><summary>Desktop compatibility</summary>
+    <label class="switchrow"><span>Use the alternate desktop layer</span><input id="preferWorker" type="checkbox" role="switch"></label>
+    <p id="layout"></p>
+    <button id="restart" class="action">Restart wallpaper</button>
+   </details>
+  </div>
+ </section>
+</main>
+<div id="notice" role="status" hidden><span></span><button id="dismiss" aria-label="Dismiss">×</button></div>
+<script src="../wallpaper/assets/figure.js"></script>
+<script src="../wallpaper/fonts/atlas.js"></script>
+<script src="../wallpaper/shaders/field.js"></script>
+<script src="../wallpaper/js/main.js"></script>
+<script src="../wallpaper/js/player.js"></script>
+<script src="settings.js"></script>
+</body></html>

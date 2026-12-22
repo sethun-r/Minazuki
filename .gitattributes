@@ -1,0 +1,6 @@
+* text=auto
+*.cmd text eol=crlf
+*.dll binary
+*.ico binary
+*.exe binary
+dependencies/*.txt -whitespace
