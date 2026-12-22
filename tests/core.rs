@@ -117,8 +117,10 @@ fn import_assign_and_remove() {
     assert_eq!(web.kind, "web");
     assert!(web.set("mouseInteraction", "false"));
     assert!(!web.set("music", "true"));
-    let mut o = Options::default();
-    o.papers = vec![web.clone(), video.clone()];
+    let mut o = Options {
+        papers: vec![web.clone(), video.clone()],
+        ..Options::default()
+    };
     assert!(o.assign("all", &video.id));
     assert!(o.assign("turbo", &web.id));
     assert!(!o.assign("silent", "invalid"));

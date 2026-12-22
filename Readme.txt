@@ -1,8 +1,8 @@
-MINAZUKI 1.1.1   /   Windows 11 x64
+MINAZUKI 2.0.0   /   Windows 11 x64
 
 INSTALL OR UPDATE
 1. Extract the ZIP. Open Minazuki-Setup.exe and finish setup.
-   Install over v1 or v1.1 to keep your settings and imported wallpapers.
+   Install over your existing copy to keep your settings and imported wallpapers.
    If v1.1 is stuck in the system tray, setup will ask it to exit.
 2. Leave Open Minazuki checked. It puts the wallpaper behind the icons on
    your main display. Exit any other live wallpaper app using that screen.
@@ -113,7 +113,7 @@ Close any other live wallpaper app. Use the tray menu to restart the wallpaper.
 If the preview moves but the desktop stays blank, open Power sync > Desktop
 compatibility and switch on the alternate desktop layer. This app uses the
 Windows Explorer desktop, which can change between Windows releases.
-Requires .NET Framework 4.8 or later, a WebGL 2 capable graphics driver and
+This Rust version requires a WebGL 2 capable graphics driver and
 Microsoft Edge WebView2 Runtime. For a missing runtime, use Microsoft's
 Evergreen installer at https://developer.microsoft.com/microsoft-edge/webview2/
 App log and preferences are in %LOCALAPPDATA%\Minazuki.

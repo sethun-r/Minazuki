@@ -14,9 +14,21 @@ use windows_sys::{
     Win32::{Foundation::LocalFree, System::Power::*},
 };
 
-#[link(name = "powrprof")]
-extern "system" {
-    fn PowerGetActualOverlayScheme(out: *mut GUID) -> u32;
+// Some Windows SDKs omit the overlay entry point from PowrProf.lib.
+// PowerGetActiveScheme already imports this system DLL for the process lifetime.
+fn overlay() -> Option<String> {
+    use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
+    type ReadOverlay = unsafe extern "system" fn(*mut GUID) -> u32;
+    unsafe {
+        let module = GetModuleHandleW(windows_sys::core::w!("powrprof.dll"));
+        if module.is_null() {
+            return None;
+        }
+        let address = GetProcAddress(module, c"PowerGetActualOverlayScheme".as_ptr().cast())?;
+        let read: ReadOverlay = std::mem::transmute(address);
+        let mut id = std::mem::zeroed();
+        (read(&mut id) == 0).then(|| guid(id))
+    }
 }
 fn guid(g: GUID) -> String {
     uuid::Uuid::from_fields(g.data1, g.data2, g.data3, &g.data4).to_string()
@@ -48,10 +60,7 @@ pub fn poll(r: &mut Reading) {
             }
             LocalFree(scheme.cast());
         }
-        let mut id = std::mem::zeroed();
-        if PowerGetActualOverlayScheme(&mut id) == 0 {
-            r.overlay = guid(id)
-        }
+        r.overlay = overlay().unwrap_or_default();
     }
 }
 unsafe fn asus() -> windows::core::Result<Mode> {

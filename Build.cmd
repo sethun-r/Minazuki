@@ -13,6 +13,7 @@ set "OUT=target\payload"
 if exist "%OUT%" rmdir /s /q "%OUT%"
 mkdir "%OUT%\web" || exit /b 1
 copy /y "target\%RUST_TARGET%\release\Minazuki.exe" "%OUT%\" >nul || exit /b 1
+copy /y "dependencies\Rust-LICENSES.txt" "%OUT%\" >nul || exit /b 1
 copy /y "dependencies\WebView2-*.txt" "%OUT%\" >nul || exit /b 1
 xcopy "ui" "%OUT%\web\ui\" /I /E /Y /Q || exit /b 1
 xcopy "wallpaper" "%OUT%\web\wallpaper\" /I /E /Y /Q || exit /b 1

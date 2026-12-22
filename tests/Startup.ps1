@@ -53,6 +53,28 @@ function Test-SettingsWindow([switch]$FromTray) {
             throw 'No responsive wallpaper settings window'
         }
         Write-Host "SMOKE $output"
+        if (!$FromTray) {
+            $beforeClose = (Get-AppLog).Length
+            if (!$process.CloseMainWindow()) { throw 'Could not close settings' }
+            $limit = (Get-Date).AddSeconds(10)
+            do {
+                Start-Sleep -Milliseconds 200
+                $process.Refresh()
+                if ($process.HasExited) { throw 'Closing settings exited the app' }
+            } while ($process.MainWindowHandle -ne 0 -and (Get-Date) -lt $limit)
+            if ($process.MainWindowHandle -ne 0) { throw 'Settings remained visible after close' }
+            $again = Start-Process -FilePath $exe -PassThru
+            if (!$again.WaitForExit(8000) -or $again.ExitCode -ne 0) { throw 'Reopen failed' }
+            $limit = (Get-Date).AddSeconds(30)
+            do {
+                Start-Sleep -Milliseconds 300
+                $process.Refresh()
+                if ($process.HasExited) { throw 'Process exited while reopening' }
+                $ready = $process.MainWindowTitle -like '*Wallpaper settings*' -and (Get-AppLog).Substring($beforeClose) -match 'Settings ready' -and $process.Responding
+            } while (!$ready -and (Get-Date) -lt $limit)
+            if (!$ready) { throw 'Could not reopen settings from the running instance' }
+            Write-Host 'SMOKE Closed to tray, then reopened the same process.'
+        }
         $stop = Start-Process -FilePath $exe -ArgumentList '--exit' -PassThru
         if (!$stop.WaitForExit(12000) -or $stop.ExitCode -ne 0 -or !$process.WaitForExit(5000)) { throw 'Graceful exit failed' }
         Write-Host "SMOKE Opened settings and closed normally. From tray = $FromTray"
