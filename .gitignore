@@ -1,0 +1,10 @@
+/payload/
+/tests/*.exe
+/tests/*.json
+*.pdb
+__pycache__/
+*.pyc
+.vs/
+.vscode/
+Thumbs.db
+.DS_Store
