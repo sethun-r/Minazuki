@@ -120,7 +120,17 @@ function ready(layer){
  retire(old,360);
  clearTimeout(hideTimer);
  hideTimer=setTimeout(()=>{if(live===layer){canvas.style.visibility='hidden';builtin(true);}},400);
- subscribe();report('painted');report('mediaReady',layer.id);
+ subscribe();report('painted');
+ if(preview)return;
+ // A document can finish loading before the compositor has installed its
+ // input region. Wait for the first visible frame before forwarding input.
+ let announced=false;
+ function announce(){
+  if(announced||live!==layer||pending)return;
+  announced=true;report('mediaReady',layer.id);
+ }
+ requestAnimationFrame(()=>requestAnimationFrame(announce));
+ setTimeout(announce,500);
 }
 function configure(msg){
  if(msg?.type==='music'){music(msg);return;}

@@ -27,9 +27,15 @@ fn exercise(root: &Path) -> Result<()> {
     let file = root.join("Check.web");
     fs::write(
         &file,
-        r#"<!doctype html><html><body><script>
+        r#"<!doctype html><html><body style="margin:0">
+ <main style="position:fixed;inset:0;user-select:none;background:#235">Drag and click</main>
+ <script>
  const send = value => parent.postMessage(value, 'https://minazuki.example');
- document.addEventListener('click',e=>send(e.isTrusted ? 'click' : 'synthetic'));
+ const target=document.querySelector('main');
+ target.onpointerdown=e=>{target.setPointerCapture(e.pointerId);send('down')};
+ target.onpointermove=e=>{if(e.isTrusted&&e.buttons===1)send('drag')};
+ target.onpointerup=()=>send('up');
+ target.onclick=e=>send(e.isTrusted ? (e.clientX===90?'click':'drag-end') : 'synthetic');
  fetch(location.href,{headers:{Range:'bytes=2-8'}}).then(async response=>{
    send(response.status===206 && (await response.text())==='doctype' ? 'range' : 'bad range');
  }).catch(()=>send('fetch failed'));
@@ -42,6 +48,7 @@ fn exercise(root: &Path) -> Result<()> {
     let mut page = Page::open(&env, window.0, false, &store)?;
     let mut input = Route::default();
     let mut clicked = false;
+    let mut dragged = false;
     let mut ranged = false;
     let mut sent = false;
     let started = Instant::now();
@@ -64,7 +71,9 @@ fn exercise(root: &Path) -> Result<()> {
                     let listen = wide(&format!(
                         r#"addEventListener('message',e=>{{
        if(e.origin==='https://{}.paper.example') chrome.webview.postMessage({{type:'check',key:e.data}});
-     }})"#,
+     }});
+     document.addEventListener('pointerdown',e=>chrome.webview.postMessage({{type:'outside',key:e.target.tagName}}));
+     "#,
                         paper.id
                     ));
                     let core = page.core.clone();
@@ -82,8 +91,13 @@ fn exercise(root: &Path) -> Result<()> {
                     input.sample(true, true, 90, 90, 1., 0);
                     input.sample(true, true, 110, 120, 1., 0);
                     input.sample(true, false, 110, 120, 1., 0);
+                    // A drag and a separate stationary click must both land in the import.
+                    input.sample(true, true, 90, 90, 1., 0);
+                    input.sample(true, false, 90, 90, 1., 0);
                     sent = true;
                 }
+                "check" if matches!(c.key.as_str(), "down" | "up" | "drag-end") => (),
+                "check" if c.key == "drag" => dragged = true,
                 "check" if c.key == "range" => ranged = true,
                 "check" if c.key == "click" => clicked = true,
                 "check" | "mediaError" | "hostError" => {
@@ -92,12 +106,12 @@ fn exercise(root: &Path) -> Result<()> {
                 _ => (),
             }
         }
-        if clicked && ranged {
+        if clicked && ranged && dragged {
             return Ok(());
         }
         page.dispatch(&mut input);
     }
     anyhow::bail!(
-        "Timed out waiting for WebView2. Sent = {sent}, range = {ranged}, click = {clicked}"
+        "Timed out waiting for WebView2. Sent = {sent}, range = {ranged}, click = {clicked}, drag = {dragged}"
     )
 }

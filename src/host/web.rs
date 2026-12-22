@@ -418,10 +418,18 @@ impl Page {
         let Some(event) = route.take() else { return };
         let busy = self.busy.clone();
         busy.set(true);
-        let done = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |_, _| {
-            busy.set(false);
-            Ok(())
-        }));
+        #[cfg(test)]
+        println!(
+            "WEBVIEW dispatch {} at {}, {}",
+            event.kind, event.x, event.y
+        );
+        let done =
+            CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |hr, _response| {
+                busy.set(false);
+                #[cfg(test)]
+                println!("WEBVIEW dispatch result {hr:?} {_response}");
+                hr
+            }));
         if let Ok(json) = serde_json::to_string(&event) {
             unsafe {
                 if self
