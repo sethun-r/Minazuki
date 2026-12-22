@@ -207,7 +207,10 @@ namespace Minazuki
         void OnCommand(Command cmd){
             bool changed=false;
             switch(cmd.type){
-                case "ready":lastStatus="";previewMusic="";break;
+                case "ready":
+                    lastStatus="";previewMusic="";
+                    Log.Add("Settings ready. Minazuki "+Application.ProductVersion);
+                    break;
                 case "musicPreview":previewMusic=cmd.key;music.Resend();break;
                 case "import":
                     if(window!=null&&!importing)window.BeginInvoke(new Action(ChooseFiles));

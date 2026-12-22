@@ -10,12 +10,12 @@ ManifestDPIAware True
 SetCompressor /SOLID lzma
 ShowInstDetails nevershow
 ShowUninstDetails nevershow
-BrandingText "Minazuki  1.1"
-VIProductVersion "1.1.0.0"
+BrandingText "Minazuki  1.1.1"
+VIProductVersion "1.1.1.0"
 VIAddVersionKey "ProductName" "Minazuki"
 VIAddVersionKey "FileDescription" "Minazuki Live Wallpaper Setup"
-VIAddVersionKey "FileVersion" "1.1.0"
-VIAddVersionKey "ProductVersion" "1.1.0"
+VIAddVersionKey "FileVersion" "1.1.1"
+VIAddVersionKey "ProductVersion" "1.1.1"
 VIAddVersionKey "LegalCopyright" "Minazuki | Personal wallpaper"
 !define MUI_ICON "app\Minazuki.ico"
 !define MUI_UNICON "app\Minazuki.ico"
@@ -77,7 +77,7 @@ Section "Install"
     WriteRegStr HKCU "${RUNKEY}" "Minazuki" '"$INSTDIR\Minazuki.exe" --startup'
  ${EndIf}
  WriteRegStr HKCU "${REGAPP}" "DisplayName" "Minazuki Live Wallpaper"
- WriteRegStr HKCU "${REGAPP}" "DisplayVersion" "1.1.0"
+ WriteRegStr HKCU "${REGAPP}" "DisplayVersion" "1.1.1"
  WriteRegStr HKCU "${REGAPP}" "DisplayIcon" "$INSTDIR\Minazuki.exe"
  WriteRegStr HKCU "${REGAPP}" "InstallLocation" "$INSTDIR"
  WriteRegStr HKCU "${REGAPP}" "UninstallString" '"$INSTDIR\Uninstall.exe"'

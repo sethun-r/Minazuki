@@ -1,4 +1,4 @@
-# Minazuki 1.1 source
+# Minazuki 1.1.1 source
 
 The Windows package includes a ready-to-run installer and a Source folder.
 
@@ -7,6 +7,12 @@ The Windows package includes a ready-to-run installer and a Source folder.
 Run Build.cmd from this directory on x64 Windows with .NET Framework 4.8 installed. The first build downloads Roslyn 3.11.0, Microsoft Windows SDK contracts 10.0.19041.1 and .NET Framework 4.8 reference assemblies 1.0.3 from NuGet into .build, checking each SHA-256 before extraction. It compiles the app into the payload directory, runs mode, mouse, music and import tests, and builds Minazuki-Setup.exe if NSIS 3 is installed in its usual location. Close any running copy of Minazuki from the tray before testing another build. The included EXE was cross-compiled against the .NET Framework 4.8 reference assemblies. A local rebuild can produce a different binary.
 
 The dependencies directory contains the Microsoft.Web.WebView2 1.0.3351.48 SDK components for .NET Framework and x64, plus the license and notice. NAudio.Core and NAudio.Wasapi 2.2.1 are included under the MIT license. The installed Evergreen runtime provides the browser. The app loads the two pages from the local web folder using WebView2 virtual host mapping. It has no server or account.
+
+## Startup checks
+
+The release build must use the .NET Framework 4.8 reference assemblies by explicit path. A search path alone can select incompatible string methods from the compiler host. Power detection now backs off after an unexpected provider failure so the settings window can still open.
+
+The Windows workflow runs tests/Startup.ps1 before rebuilding. This tests the installer in the repository, including its embedded executable. The test is restricted to a clean GitHub-hosted Windows runner.
 
 ## Files
 
@@ -65,7 +71,7 @@ Automatic mode first looks for an exact learned match across the Windows plan, o
 
 The firmware query runs separately so a blocked WMI provider cannot delay Windows plan updates. For unknown values, Power sync shows the other sources and lets you pick a specific one. Learn buttons store local matches only.
 
-The Windows desktop layer and ASUS firmware are hardware and Windows build dependent. The remaining on-device checks are installing on Windows, switching with Fn + F5 on AC, signing out and back in, and removing the app through Installed apps. Explorer mouse hit testing, the Windows file picker and native WebView2 transport also need on-device verification. The app and installer are unsigned.
+The Windows desktop layer and ASUS firmware are hardware and Windows build dependent. The remaining on-device checks include switching with Fn + F5 on AC, signing out and back in, and removing the app through Installed apps. Explorer mouse hit testing, the Windows file picker and native WebView2 transport also need on-device verification. The app and installer are unsigned.
 
 ## Technical references
 

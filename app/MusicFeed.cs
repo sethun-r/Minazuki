@@ -116,7 +116,7 @@ namespace Minazuki
                     using(var response=await http.SendAsync(request).ConfigureAwait(false)){
                         if(!response.IsSuccessStatusCode)return "[]";
                         var body=await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-                        return body.TrimStart().StartsWith("[",StringComparison.Ordinal)?body:"[]";
+                        return body.Trim().StartsWith("[",StringComparison.Ordinal)?body:"[]";
                     }
                 }
             }catch(Exception){return "[]";}

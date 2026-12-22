@@ -42,7 +42,7 @@ namespace Minazuki
             return true;
         }
         public string Url{
-            get{return "https://"+id+".paper.example/"+String.Join("/",entry.Split('/').Select(Uri.EscapeDataString));}
+            get{return "https://"+id+".paper.example/"+String.Join("/",entry.Split(new[]{'/'}).Select(Uri.EscapeDataString));}
         }
     }
 
@@ -70,9 +70,9 @@ namespace Minazuki
         }
         public static bool SafeRelative(string name){
             if(String.IsNullOrWhiteSpace(name)||name.Length>512||name.IndexOfAny(new[]{'\\',':','*','?','"','<','>','|','\0'})>=0)return false;
-            foreach(string part in name.Split('/')){
+            foreach(string part in name.Split(new[]{'/'})){
                 if(part.Length==0 || part.Length>240 || part.EndsWith(" ") || part.EndsWith(".") || part.Any(char.IsControl))return false;
-                if(Regex.IsMatch(part.Split('.')[0].Trim(),@"^(CON|PRN|AUX|NUL|LPT[0-9¹²³]|COM[0-9¹²³]|CONIN\$|CONOUT\$)$",RegexOptions.IgnoreCase))return false;
+                if(Regex.IsMatch(part.Split(new[]{'.'})[0].Trim(),@"^(CON|PRN|AUX|NUL|LPT[0-9¹²³]|COM[0-9¹²³]|CONIN\$|CONOUT\$)$",RegexOptions.IgnoreCase))return false;
             }
             return true;
         }
@@ -214,7 +214,7 @@ namespace Minazuki
         }
         public static string HostId(Uri uri){
             if(uri==null || uri.Scheme!="https"||!uri.IsDefaultPort || !uri.Host.EndsWith(".paper.example",StringComparison.Ordinal))return "";
-            string id=uri.Host.Split('.')[0];
+            string id=uri.Host.Split(new[]{'.'})[0];
             return Paper.ValidId(id)&&uri.Host==id+".paper.example"?id:"";
         }
         public string Resolve(Uri uri,out string mime){
@@ -226,7 +226,7 @@ namespace Minazuki
             mime=Mime(rel);
             if(mime=="")return null;
             string path=Under(root,id);
-            foreach(var part in rel.Split('/')){
+            foreach(var part in rel.Split(new[]{'/'})){
                 if(!Directory.Exists(path)||(File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)return null;
                 path=Path.Combine(path,part);
             }

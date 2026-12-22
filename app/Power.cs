@@ -17,7 +17,20 @@ namespace Minazuki
         private DateTime nextAsus,expires;
         private Profile last=Profile.Unknown;
         private string info="Checking";
+        DateTime retry;
         public Reading Read(){
+            // Keep optional platform queries outside the UI startup path. A
+            // binding error can occur before a provider's own try block runs.
+            if(DateTime.UtcNow>=retry){
+                try{return ReadWindows();}
+                catch(Exception ex){
+                    retry=DateTime.UtcNow.AddMinutes(1);
+                    Log.Add("Power detection unavailable. "+ex);
+                }
+            }
+            return new Reading{asusInfo="Unavailable"};
+        }
+        Reading ReadWindows(){
             var r=new Reading();
             IntPtr ptr=IntPtr.Zero;
             try{
@@ -26,7 +39,7 @@ namespace Minazuki
                     uint count=2048;
                     byte[] bytes=new byte[count];
                     if(PowerReadFriendlyName(IntPtr.Zero,ptr,IntPtr.Zero,IntPtr.Zero,bytes,ref count)==0)
-                        r.plan=Encoding.Unicode.GetString(bytes,0,(int)count).TrimEnd('\0').Trim();
+                        r.plan=Encoding.Unicode.GetString(bytes,0,(int)count).TrimEnd(new[]{'\0'}).Trim();
                 }
             }catch(Exception){}
             finally{if(ptr!=IntPtr.Zero)LocalFree(ptr);}

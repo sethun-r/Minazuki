@@ -1,9 +1,9 @@
-MINAZUKI 1.1   /   Windows 11 x64
+MINAZUKI 1.1.1   /   Windows 11 x64
 
 INSTALL OR UPDATE
 1. Extract the ZIP. Open Minazuki-Setup.exe and finish setup.
-   Install over v1 to keep your settings and imported wallpapers.
-   The previous release showed 1.2.0 in Windows. This one shows 1.1.0.
+   Install over v1 or v1.1 to keep your settings and imported wallpapers.
+   If v1.1 is stuck in the system tray, setup will ask it to exit.
 2. Leave Open Minazuki checked. It puts the wallpaper behind the icons on
    your main display. Exit any other live wallpaper app using that screen.
 3. Plug in your ASUS laptop. Change modes in Armoury Crate or with Fn + F5.
