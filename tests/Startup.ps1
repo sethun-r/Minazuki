@@ -44,12 +44,12 @@ function Test-SettingsWindow([switch]$FromTray) {
             $title = $process.MainWindowTitle
             if ($lastTitle -ne $title) { Write-Host "SMOKE Window '$title'"; $lastTitle = $title }
             $output = (Get-AppLog).Substring($prior)
-            if ($output -match 'Exception|Power detection unavailable') { throw 'Startup error in app.log' }
-            if ($title -like '*Wallpaper settings*' -and $output -match 'Settings ready\.' -and $process.Responding) { break }
+            if ($output -match 'Exception|Settings error|Could not read settings|Minazuki stopped') { throw 'Startup error in app.log' }
+            if ($title -like '*Wallpaper settings*' -and $output -match 'Settings ready\. Minazuki 2\.0\.0' -and $process.Responding) { break }
         } while ((Get-Date) -lt $limit)
         Start-Sleep -Seconds 2
         $process.Refresh()
-        if ($process.HasExited -or $process.MainWindowTitle -notlike '*Wallpaper settings*' -or !$process.Responding -or $output -notmatch 'Settings ready\.') {
+        if ($process.HasExited -or $process.MainWindowTitle -notlike '*Wallpaper settings*' -or !$process.Responding -or $output -notmatch 'Settings ready\. Minazuki 2\.0\.0') {
             throw 'No responsive wallpaper settings window'
         }
         Write-Host "SMOKE $output"
@@ -69,17 +69,17 @@ function Test-SettingsWindow([switch]$FromTray) {
 # Use the exact previous release from Git history, never a rebuilt approximation.
 $legacyDir = Join-Path $env:RUNNER_TEMP 'v11'
 $archive = Join-Path $env:RUNNER_TEMP 'v11.zip'
-git archive --format=zip -o $archive 0770515afab23a2b41c027825a17ae1544ad8513 Minazuki-Setup.exe
-if ($LASTEXITCODE -ne 0) { throw 'Could not retrieve the v1.1 fixture' }
+git archive --format=zip -o $archive 99c80680d835b7230a0af5edce50b4770b4f0b76 Minazuki-Setup.exe
+if ($LASTEXITCODE -ne 0) { throw 'Could not retrieve the v1.1.1 fixture' }
 Expand-Archive -LiteralPath $archive -DestinationPath $legacyDir
 $legacy = Join-Path $legacyDir 'Minazuki-Setup.exe'
-if ((Get-FileHash $legacy).Hash -ne 'c1ecfef8435a0299cf65a5b16e8b7b9a459cbbeca27669d02536be777b0ab32d') { throw 'Unexpected v1.1 fixture' }
+if ((Get-FileHash $legacy).Hash -ne '054402ce353a22994d96a0f1893e392cc8bd02168accd32b9ec8c33c89b1f222') { throw 'Unexpected v1.1.1 fixture' }
 Install-PackageUnderTest $legacy
 $old = Start-Process -FilePath $exe -PassThru
-$limit = (Get-Date).AddSeconds(12)
-while ((Get-AppLog) -notmatch 'TrimEnd\(Char\)' -and (Get-Date) -lt $limit) { Start-Sleep -Milliseconds 400 }
-if ($old.HasExited -or (Get-AppLog) -notmatch 'TrimEnd\(Char\)') { throw 'Expected the v1.1 startup failure' }
-Write-Host 'SMOKE Reproduced the v1.1 failure before settings opened.'
+$limit = (Get-Date).AddSeconds(30)
+while ((Get-AppLog) -notmatch 'Settings ready' -and (Get-Date) -lt $limit) { Start-Sleep -Milliseconds 400 }
+if ($old.HasExited -or (Get-AppLog) -notmatch 'Settings ready') { throw 'Could not start v1.1.1' }
+Write-Host 'SMOKE Started v1.1.1 before live upgrade.'
 
 # Exercise file preservation and the installer's existing-instance shutdown.
 $id = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
@@ -92,6 +92,12 @@ $hash = (Get-FileHash $settings).Hash
 $paperHash = (Get-FileHash $paper).Hash
 Install-PackageUnderTest $installer
 if (!$old.WaitForExit(5000)) { throw 'The previous process did not exit' }
+if ((Get-Item $exe).VersionInfo.ProductVersion -ne '2.0.0') { throw 'Wrong Rust version' }
+foreach ($oldFile in 'NAudio.Core.dll','NAudio.Wasapi.dll','Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll','Minazuki.exe.config','runtimes\win-x64\native\WebView2Loader.dll') {
+    if (Test-Path (Join-Path $dir $oldFile)) { throw "Left a v1 dependency on disk. $oldFile" }
+}
+if ((Get-FileHash $exe).Hash -ne (Get-FileHash target\payload\Minazuki.exe).Hash) { throw 'Unexpected installed binary' }
+Write-Host 'SMOKE Verified native payload and v1 cleanup.'
 Test-SettingsWindow
 Test-SettingsWindow -FromTray
 if ((Get-FileHash $settings).Hash -ne $hash -or (Get-FileHash $paper).Hash -ne $paperHash) { throw 'Upgrade changed existing files' }

@@ -1,4 +1,4 @@
-"""Run with a LibraryTests export of the user's Cosmo v1.02 ZIP. No online services."""
+"""Run with a Rust fixtures export of the user's Cosmo v1.02 ZIP. No online services."""
 import time, json, os, pathlib, shutil, sys, urllib.parse
 from playwright.sync_api import sync_playwright
 

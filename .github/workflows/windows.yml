@@ -1,35 +1,89 @@
 name: Windows build and tests
 on:
   push:
-    branches: [main]
+    branches: [main, rust-rewrite]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  test:
+  windows:
     runs-on: windows-2022
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Install the shipped package and open settings
-        shell: powershell
-        timeout-minutes: 3
-        run: .\tests\Startup.ps1
-      - name: Build and run the Windows tests
+      - name: Check the Windows toolchain
+        shell: pwsh
+        run: |
+          rustc -Vv
+          cargo -V
+          if (!(Test-Path 'C:\Program Files (x86)\NSIS\makensis.exe') -and !(Test-Path 'C:\Program Files\NSIS\makensis.exe')) {
+            choco install nsis --yes --no-progress
+          }
+      - name: Test Rust, compile the x64 application and build the installer
         shell: cmd
         run: call Build.cmd
-      - name: Verify the Windows media contracts and packaged app
+      - name: Upgrade a running v1.1.1 and verify direct and tray launches
         shell: powershell
+        timeout-minutes: 4
+        run: .\tests\Startup.ps1
+      - name: Package the tested installer, source and checksums
+        shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $app = [Reflection.Assembly]::LoadFrom((Resolve-Path payload\Minazuki.exe).Path)
-          $media = $app.GetType('Minazuki.WindowsPlayback', $true)
-          $manager = $media.GetField('manager', 'Instance,NonPublic').FieldType
-          if ($manager.Name -ne 'GlobalSystemMediaTransportControlsSessionManager') { throw 'Missing Windows media API' }
-          if ($app.GetName().Version.ToString() -ne '1.1.1.0') { throw 'Unexpected app version' }
-          foreach ($file in 'NAudio.Core.dll','NAudio.Wasapi.dll','NAudio-LICENSE.txt','web\wallpaper\js\web-pause.js') {
-            if (!(Test-Path "payload\$file")) { throw "Missing $file" }
-          }
+          New-Item -ItemType Directory -Path bundle,dist | Out-Null
+          git archive HEAD --format=zip --prefix=Source/ --output=source.zip
+          if ($LASTEXITCODE -ne 0) { throw 'Source archive failed' }
+          Expand-Archive source.zip -DestinationPath bundle
+          Copy-Item Minazuki-Setup.exe,Readme.txt -Destination bundle
+          Copy-Item Minazuki-Setup.exe -Destination dist
+          tar.exe -a -cf dist\Minazuki-Windows-x64.zip -C bundle Source Minazuki-Setup.exe Readme.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Windows package failed' }
+          Push-Location dist
+          Get-FileHash Minazuki-Setup.exe,Minazuki-Windows-x64.zip | ForEach-Object {
+            "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)"
+          } | Set-Content -Encoding ascii SHA256SUMS.txt
+          Get-Content SHA256SUMS.txt
+          Pop-Location
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Minazuki-x64
+          path: dist/
+          if-no-files-found: error
+  publish:
+    needs: windows
+    if: github.event_name == 'push' && github.repository == 'sethun-r/Minazuki' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release Minazuki v2.0.0')
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Minazuki-x64
+      - name: Publish the exact tested Windows artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          sha256sum -c SHA256SUMS.txt
+          test "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          cat > notes.md <<'NOTES'
+          ## Minazuki 2.0.0 for Windows x64
+
+          Download **Minazuki-Setup.exe** and run it over your current installation. Uninstalling first deletes local wallpaper copies. The installer is unsigned. The Windows ZIP also includes the source and instructions.
+
+          - Rebuilt the Windows application in Rust. The app uses WebView2 for its interface and web wallpapers. The .NET Framework and NAudio dependencies are gone.
+          - Normal launches open settings directly. Starting with Windows stays in the tray. Launch again to bring settings forward.
+          - Keeps the built-in wallpaper click-through and lets you toggle mouse input separately for each import.
+          - Retains Silent, Performance and Turbo assignments, fullscreen pause, web projects, videos and animated images.
+          - Supports the original Cosmo Media Player Pro v1.02 ZIP with Windows media details, artwork, audio bands and optional LRCLIB lyrics. Cosmo is a separate download.
+
+          The Windows build passed Rust tests and an in-place upgrade from a running v1.1.1, including direct launch and reopening settings from the tray. Hardware-specific ASUS detection and live audio depend on your device and player.
+          NOTES
+          gh release create v2.0.0 Minazuki-Setup.exe Minazuki-Windows-x64.zip SHA256SUMS.txt --latest --target "$GITHUB_SHA" --title "Minazuki v2.0.0" --notes-file notes.md
+          gh release view v2.0.0 --json url,tagName,isDraft,isPrerelease,assets --jq '{url,tagName,isDraft,isPrerelease,files:[.assets[].name]}'
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = v2.0.0

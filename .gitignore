@@ -9,3 +9,5 @@ __pycache__/
 Thumbs.db
 .DS_Store
 /.build/
+/target/
+/Minazuki-Setup.exe

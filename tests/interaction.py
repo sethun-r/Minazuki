@@ -1,4 +1,4 @@
-"""Run with the JSON output of MouseTests.exe. No network or Windows desktop needed."""
+"""Run with the JSON output of the Rust fixtures example. No network or Windows desktop needed."""
 import json, os, pathlib, shutil, sys, urllib.parse
 from playwright.sync_api import sync_playwright
 root = pathlib.Path(__file__).resolve().parents[1]
