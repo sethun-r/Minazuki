@@ -30,7 +30,7 @@ namespace Minazuki
             url="https://minazuki.example/"+(panel?"ui":"wallpaper")+"/index.html";
             receive=messages;failed=failure;
         }
-        public async Task Open(CoreWebView2Environment env,WallStore store){
+        public async Task Open(CoreWebView2Environment env,WallStore store,MusicFeed music){
             try{
                 await web.EnsureCoreWebView2Async(env);
                 if(dead||web.IsDisposed)return;
@@ -73,7 +73,7 @@ namespace Minazuki
                         receive(cmd);
                     }catch(Exception ex){Log.Add(ex.Message);}
                 };
-                MediaServer.Attach(core,env,store);
+                MediaServer.Attach(core,env,store,music);
                 var pauseScript=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"web","wallpaper","js","web-pause.js");
                 await core.AddScriptToExecuteOnDocumentCreatedAsync(File.ReadAllText(pauseScript));
                 if(!dead&&!web.IsDisposed)core.Navigate(url);

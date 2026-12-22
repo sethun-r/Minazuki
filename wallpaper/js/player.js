@@ -7,6 +7,26 @@ const preview=canvas.hasAttribute('data-preview'), host=window.chrome&&window.ch
 const original=window.minazuki;
 const report=(type,key='',message='')=>{if(!preview&&host)host.postMessage({type,key,message});};
 let latest=null,live=null,pending=null,broken='',hideTimer=0;
+let previewTarget='';
+function mediaURL(p){
+ if(!p?.Cosmo)return p?.Url;
+ return p.Url+'?minazuki=cosmo&music='+(p.music===false?'0':'1')+'&lyrics='+(p.onlineLyrics?'1':'0');
+}
+function isTarget(){
+ const p=latest?.paper;
+ return p?.Cosmo && p.music!==false && !latest.paused && live?.ready && !pending &&
+        p.id===live.id && live.url===mediaURL(p);
+}
+function subscribe(){
+ if(!preview||!host)return;
+ const key=isTarget()?live.id:'';
+ if(key===previewTarget)return;
+ previewTarget=key;host.postMessage({type:'musicPreview',key});
+}
+function music(msg){
+ if(!isTarget()||msg.id!==live.id)return;
+ live.node.contentWindow?.postMessage({minazukiMusic:msg.data},live.origin);
+}
 function previewError(text){
  if(!preview)return;
  const el=document.querySelector('#previewError');
@@ -43,7 +63,7 @@ function revealNative(){
  clearTimeout(hideTimer);
  canvas.style.visibility='visible';
  builtin(false,!!live);
- const old=live;live=null;
+ const old=live;live=null;subscribe();
  if(old)retire(old,360);
  else if(!original)report('error','','WebGL 2 is unavailable. Try a video wallpaper.');
 }
@@ -100,19 +120,21 @@ function ready(layer){
  retire(old,360);
  clearTimeout(hideTimer);
  hideTimer=setTimeout(()=>{if(live===layer){canvas.style.visibility='hidden';builtin(true);}},400);
- report('painted');report('mediaReady',layer.id);
+ subscribe();report('painted');report('mediaReady',layer.id);
 }
 function configure(msg){
+ if(msg?.type==='music'){music(msg);return;}
  if(!msg||msg.type!=='scene')return;
- const p=msg.paper, id=p?p.id:'';
+ const p=msg.paper, id=p?p.id:'', url=mediaURL(p);
  if(!latest||(latest.paper?latest.paper.id:'')!==id){
   broken='';previewError('');
  }
  latest=msg;
- if(live && live.id!==id)setInput(live,false);
- if(pending && pending.id!==id){discard(pending);pending=null;}
+ if(live && (live.id!==id||live.url!==url))setInput(live,false);
+ if(pending && (pending.id!==id||pending.url!==url)){discard(pending);pending=null;}
+ subscribe();
  if(!p || broken===id){revealNative();return;}
- if(live && live.id===id){update(live);return;}
+ if(live && live.id===id&&live.url===url){update(live);return;}
  if(pending){update(pending);return;}
  if(!/^[a-f0-9]{32}$/.test(id)||typeof p.Url!=='string'||!p.Url.startsWith('https://'+id+'.paper.example/')){revealNative();return;}
  const frame=document.createElement('div');
@@ -121,7 +143,7 @@ function configure(msg){
  frame.style.cssText='position:absolute;inset:0;overflow:hidden;pointer-events:none;background:black;opacity:0;transition:opacity .36s ease,filter .7s ease';
  const el=document.createElement(p.kind==='video'?'video':p.kind==='web'?'iframe':'img');
  el.style.cssText='width:100%;height:100%;display:block;pointer-events:none;border:0;object-fit:cover';
- const layer=pending={id,frame,node:el,kind:p.kind,ready:false,playing:false};
+ const layer=pending={id,url,origin:new URL(url).origin,frame,node:el,kind:p.kind,ready:false,playing:false};
  layer.timeout=setTimeout(()=>fail(layer),30000);
  el.onerror=()=>fail(layer);
  if(p.kind==='video'){
@@ -136,10 +158,10 @@ function configure(msg){
   }
   el.onload=()=>ready(layer);
  }
- el.src=p.Url;
+ el.src=url;
  frame.append(el);stage.append(frame);update(layer);
 }
-window.minazuki={configure};
+window.minazuki={configure,music};
 if(!preview&&host){
  host.addEventListener('message',e=>configure(e.data));
  report('ready');

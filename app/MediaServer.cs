@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Web.WebView2.Core;
 
@@ -69,18 +70,28 @@ namespace Minazuki
     internal static class MediaServer
     {
         const string Documents="Content-Security-Policy: default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: data:; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'none'; worker-src 'none'; frame-ancestors https://minazuki.example\r\n";
-        public static void Attach(CoreWebView2 core,CoreWebView2Environment env,WallStore store){
+        public static void Attach(CoreWebView2 core,CoreWebView2Environment env,WallStore store,MusicFeed music){
             core.IsMuted=true;
             core.FrameNavigationStarting+=(s,e)=>{
                 Uri u;
                 if(e.Uri!="about:blank"&&(!Uri.TryCreate(e.Uri,UriKind.Absolute,out u)||WallStore.HostId(u)==""))e.Cancel=true;
             };
             core.AddWebResourceRequestedFilter("*",CoreWebView2WebResourceContext.All,CoreWebView2WebResourceRequestSourceKinds.All);
-            core.WebResourceRequested+=(s,e)=>{
+            core.WebResourceRequested+=async (s,e)=>{
                 try{
                     var req=e.Request;
                     Uri uri=new Uri(req.Uri);
                     if(uri.Scheme=="data"||uri.Scheme=="blob"||uri.Scheme=="about"||uri.GetLeftPart(UriPartial.Authority)=="https://minazuki.example")return;
+                    var id=WallStore.HostId(uri);
+                    if(id!=""&&req.Method=="GET"&&uri.AbsolutePath=="/__minazuki/lyrics"){
+                        var deferral=e.GetDeferral();
+                        try{
+                            var body=Encoding.UTF8.GetBytes(await music.LyricsFor(id,uri.Query=="?simple"));
+                            e.Response=env.CreateWebResourceResponse(new MemoryStream(body),200,"OK",
+                                "Content-Type: application/json; charset=utf-8\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff");
+                        }catch(Exception){}finally{deferral.Complete();}
+                        return;
+                    }
                     string mime;
                     string local=store.Resolve(uri,out mime);
                     if(local==null || (req.Method!="GET"&&req.Method!="HEAD")){

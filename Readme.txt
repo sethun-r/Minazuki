@@ -1,8 +1,9 @@
-MINAZUKI 1.2   /   Windows 11 x64
+MINAZUKI 1.1   /   Windows 11 x64
 
 INSTALL OR UPDATE
 1. Extract the ZIP. Open Minazuki-Setup.exe and finish setup.
-   Install over 1.0 or 1.1 to keep your settings and imported wallpapers.
+   Install over v1 to keep your settings and imported wallpapers.
+   The previous release showed 1.2.0 in Windows. This one shows 1.1.0.
 2. Leave Open Minazuki checked. It puts the wallpaper behind the icons on
    your main display. Exit any other live wallpaper app using that screen.
 3. Plug in your ASUS laptop. Change modes in Armoury Crate or with Fn + F5.
@@ -18,14 +19,31 @@ ADD YOUR OWN LIVE WALLPAPER
    Grayscale in Silent, red in Turbo. Otherwise it keeps its own colors.
 5. To restore the original scene, select Minazuki and Use for all modes.
 
+COSMO MEDIA PLAYER PRO v1.02
+Choose Add wallpaper, select the original DesktopHut ZIP and choose Use
+for all modes. The wallpaper is a separate download. Existing imports
+are recognized when the app opens. Edited project files may run in demo
+mode. Look for Windows media under Mouse interaction.
+
+Play a song in a player that appears in Windows media controls. Windows
+media shows the track, cover and progress supplied by the player. The
+equalizer uses the default playback device. Audio is processed locally.
+The app never opens the microphone. Switch off Windows media to disable
+this connection for the selected wallpaper.
+
+Click the gear in the preview or on the desktop to adjust Cosmo. Scroll
+inside its settings panel. Enable Online lyrics in Minazuki to send the
+song title and artist to LRCLIB. Keep Karaoke lyrics enabled in Cosmo.
+Lookup is off by default and some songs have no timed lyrics.
+
 MOUSE INTERACTION
 Select a wallpaper under Wallpapers. The built-in Minazuki scene always
 ignores mouse input and changes with your power mode. Every import has a
 Mouse interaction switch. It starts on, including for older imports.
 Each choice is saved separately and applies to the preview and desktop.
 
-Interactive web wallpapers can respond to movement, primary clicks and
-dragging. Try the preview, then use an empty area of the desktop. Windows
+Interactive web wallpapers can respond to movement, primary clicks,
+scrolling and dragging. Try the preview, then use an empty area of the desktop. Windows
 keeps its normal desktop gestures, including drag-to-select. Right-click
 is reserved for Explorer. No keyboard input is sent to the desktop wallpaper.
 Turning on mouse interaction cannot add controls to a picture or video.

@@ -8,8 +8,8 @@ using Microsoft.Win32;
 [assembly:System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly:AssemblyTitle("Minazuki")]
 [assembly:AssemblyProduct("Minazuki Live Wallpaper")]
-[assembly:AssemblyVersion("1.2.0.0")]
-[assembly:AssemblyFileVersion("1.2.0.0")]
+[assembly:AssemblyVersion("1.1.0.0")]
+[assembly:AssemblyFileVersion("1.1.0.0")]
 
 namespace Minazuki
 {

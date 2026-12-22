@@ -1,6 +1,53 @@
 // WebView2 runs this at document creation. Only local imported frames participate.
 (() => {
  if(window===top||!/^([a-f0-9]{32})\.paper\.example$/.test(location.hostname))return;
+ // Cosmo detects its host while app.js is loading. Provide its callbacks
+ // before that happens, even if media is disabled, so it stays out of demo mode.
+ const params=new URLSearchParams(location.search);
+ if(params.get('minazuki')==='cosmo'){
+  const listeners={},key='cosmoplayer.settings.v1';
+  let title='';
+  window.dh={
+   onTrack:fn=>listeners.track=fn,
+   onTimeline:fn=>listeners.timeline=fn,
+   onAudio:fn=>listeners.audio=fn
+  };
+  window.addEventListener('message',event=>{
+   if(event.source!==parent||event.origin!=='https://minazuki.example'||params.get('music')!=='1'||paused)return;
+   const data=event.data?.minazukiMusic;
+   if(!data)return;
+   if(Object.hasOwn(data,'track')){
+    title=data.track?.title||'';
+    listeners.track?.(data.track);
+   }
+   if(data.timeline)listeners.timeline?.(data.timeline);
+   if(data.audio?.length===128)listeners.audio?.(data.audio.map(n=>n/65535));
+  });
+  // The only remote query Cosmo needs is performed by the host. Never pass
+  // arbitrary parameters from the page or relax the frame's network policy.
+  const localFetch=window.fetch.bind(window);
+  window.fetch=(input,options)=>{
+   if(typeof input==='string'&&input.startsWith('https://lrclib.net/api/search?')){
+    if(paused||!title||params.get('lyrics')!=='1')return Promise.resolve(new Response('[]'));
+    const simple=new URL(input).searchParams.get('track_name')!==title;
+    return localFetch('/__minazuki/lyrics'+(simple?'?simple':''),{cache:'no-store'});
+   }
+   return localFetch(input,options);
+  };
+  // The preview and desktop use the same per-import storage. Update the other
+  // panel without reloading, preserving the user's own settings on upgrades.
+  try{
+   if(localStorage.getItem(key)===null)localStorage.setItem(key,JSON.stringify({mouseinteract:true}));
+  }catch(e){}
+  window.addEventListener('storage',event=>{
+   if(event.key!==key||!event.newValue||event.newValue!==localStorage.getItem(key))return;
+   try{
+    const values=JSON.parse(event.newValue),props={};
+    for(const [k,value] of Object.entries(values))props[k]={value};
+    window.wallpaperPropertyListener?.applyUserProperties?.(props);
+   }catch(e){}
+  });
+ }
  const request=window.requestAnimationFrame.bind(window);
  const queue=new Map();
  let paused=false;

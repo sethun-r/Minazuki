@@ -1,0 +1,30 @@
+name: Windows build and tests
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build and run the Windows tests
+        shell: cmd
+        run: call Build.cmd
+      - name: Verify the Windows media contracts and packaged app
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $app = [Reflection.Assembly]::LoadFrom((Resolve-Path payload\Minazuki.exe).Path)
+          $media = $app.GetType('Minazuki.WindowsPlayback', $true)
+          $manager = $media.GetField('manager', 'Instance,NonPublic').FieldType
+          if ($manager.Name -ne 'GlobalSystemMediaTransportControlsSessionManager') { throw 'Missing Windows media API' }
+          if ($app.GetName().Version.ToString() -ne '1.1.0.0') { throw 'Unexpected app version' }
+          foreach ($file in 'NAudio.Core.dll','NAudio.Wasapi.dll','NAudio-LICENSE.txt','web\wallpaper\js\web-pause.js') {
+            if (!(Test-Path "payload\$file")) { throw "Missing $file" }
+          }

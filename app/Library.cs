@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Security.Cryptography;
+using System.Text;
 using System.IO.Compression;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -13,8 +15,12 @@ namespace Minazuki
         public string id="", name="", entry="", kind="", fit="cover";
         public int rate=100, brightness=100;
         public bool colors;
-        // Field initializer also applies when loading a 1.1 catalog without this key.
+        // Field initializer also applies when loading an older catalog without this key.
         public bool mouseInteraction=true;
+        public bool music=true,onlineLyrics;
+        // Only the local package check grants the bridge. Never load it from settings.
+        internal bool cosmo;
+        public bool Cosmo {get{return cosmo;}}
         public static bool ValidId(string id){
             return id!=null && Regex.IsMatch(id,@"\A[0-9a-f]{32}\z");
         }
@@ -153,6 +159,31 @@ namespace Minazuki
             }
             throw new InvalidDataException("A .web file must contain offline HTML or a ZIP wallpaper project.");
         }
+        // DesktopHut Cosmo Media Player Pro v1.02. Verify the executable assets
+        // independently of the archive name, compression and parent directory.
+        static readonly string[] CosmoFiles={"index.html","css/style.css","js/analyzer.js","js/app.js",
+            "js/flow.js","js/lyrics.js","js/palette.js","js/settings-panel.js"};
+        public bool Identify(Paper paper){
+            paper.cosmo=false;
+            if(paper.kind!="web"||!String.Equals(Path.GetFileName(paper.entry),"index.html",StringComparison.OrdinalIgnoreCase))return false;
+            try{
+                var entry=new Uri(paper.Url);
+                string mime;
+                if(Resolve(new Uri(entry,"js/settings-panel.js"),out mime)==null)return false;
+                using(var sha=SHA256.Create())
+                using(var hashes=new MemoryStream()){
+                    foreach(var file in CosmoFiles){
+                        var path=Resolve(new Uri(entry,file),out mime);
+                        if(path==null||new FileInfo(path).Length>65536)return false;
+                        var digest=sha.ComputeHash(Encoding.UTF8.GetBytes(File.ReadAllText(path).Replace("\r\n","\n")));
+                        hashes.Write(digest,0,digest.Length);
+                    }
+                    var key=BitConverter.ToString(sha.ComputeHash(hashes.ToArray())).Replace("-","").ToLowerInvariant();
+                    paper.cosmo=key=="8300a8a2054b45453626f9d7bbba37f11e9af8580f6bd4ac96e77ccac881e20d";
+                }
+            }catch(IOException){}catch(UnauthorizedAccessException){}catch(CryptographicException){}
+            return paper.Cosmo;
+        }
         public Paper Import(string file){
             var p=new Paper{id=Guid.NewGuid().ToString("N"),name=Path.GetFileNameWithoutExtension(file)};
             string folder=Under(root,p.id);
@@ -169,6 +200,7 @@ namespace Minazuki
                 }
                 if(new FileInfo(Under(folder,p.entry)).Length==0 || !p.Normalize())
                     throw new InvalidDataException("This wallpaper is empty or incomplete.");
+                if(Identify(p))p.name="Cosmo Media Player Pro (v1.02)";
                 return p;
             }catch{
                 try{Directory.Delete(folder,true);}catch(IOException){}

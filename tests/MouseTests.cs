@@ -49,6 +49,13 @@ class MouseTests
         Check(data.Count==6&&kind(4)=="mousePressed"&&kind(5)=="mouseReleased","fast click");
         if(args.Length!=0)File.WriteAllText(args[0],"["+String.Join(",",data)+"]");
         data.Clear();
+        route.Sample(true,false,120,150,1.5,120);
+        Check(data.Count==1&&kind(0)=="mouseWheel"&&(int)field(0,"deltaY")==120&&(int)field(0,"deltaX")==0&&
+            Convert.ToDouble(field(0,"x"))==80&&(string)field(0,"button")=="none","scroll on desktop at 150% DPI");
+        route.Sample(false,false,120,150,1.5,-120);
+        Check(data.Count==2&&kind(1)=="mouseMoved","do not scroll over an app or icon");
+        route.Sample(true,false,120,150,1.5);
+        data.Clear();
         route.Sample(true,true,20,20,1);
         route.Sample(false,true,81,72,1);
         route.Sample(true,true,51,52,1);

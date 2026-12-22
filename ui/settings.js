@@ -91,7 +91,7 @@ function library(){
    const caption=document.createElement('span');caption.className='caption';
    const title=document.createElement('b');title.textContent=item.name;
    const kind=document.createElement('small');
-   kind.textContent=({video:'Video',image:'Image',web:'Web', 'built-in':'Built-in'})[item.kind];
+   kind.textContent=item.Cosmo?'Music visualizer':({video:'Video',image:'Image',web:'Web', 'built-in':'Built-in'})[item.kind];
    caption.append(title,kind);card.append(icon,caption);
    card.onclick=()=>showEntry(item.id);items.append(card);
   }
@@ -113,6 +113,10 @@ function library(){
  $('useAll').textContent=all?'Applied to all modes':'Use for all modes';
  $('useAll').disabled=all;
  if(p){
+  $('musicControls').hidden=!p.Cosmo;
+  $('music').checked=p.music!==false;
+  $('onlineLyrics').checked=!!p.onlineLyrics;
+  $('onlineLyrics').disabled=p.music===false;
   $('mouseInteraction').checked=p.mouseInteraction!==false;
   $('mouseHint').textContent=p.kind==='web'
     ? 'Try moving, clicking or dragging in the preview or on an empty area of your desktop.'
@@ -155,7 +159,13 @@ for(const [id,key] of [['rate','rate'],['mediaLight','brightness']]){
 $('fit').onchange=()=>paperSetting('fit',$('fit').value);
 $('colors').onchange=()=>paperSetting('colors',$('colors').checked);
 $('mouseInteraction').onchange=()=>paperSetting('mouseInteraction',$('mouseInteraction').checked);
+$('music').onchange=()=>{
+ $('onlineLyrics').disabled=!$('music').checked;
+ paperSetting('music',$('music').checked);
+};
+$('onlineLyrics').onchange=()=>paperSetting('onlineLyrics',$('onlineLyrics').checked);
 function render(data){
+ if(data?.type==='music'){window.minazuki.music(data);return;}
  if(!data||data.type!=='status')return;
  state=data;
  const o=state.options;

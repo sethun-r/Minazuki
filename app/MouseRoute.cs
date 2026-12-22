@@ -13,7 +13,7 @@ namespace Minazuki
         {
             public string type,button;
             public double x,y;
-            public int buttons,clickCount;
+            public int buttons,clickCount,deltaX,deltaY;
         }
 
         readonly Func<string,Task> send;
@@ -51,7 +51,7 @@ namespace Minazuki
             inside=dragging=false;
         }
 
-        public void Sample(bool onDesktop,bool down,int left,int top,double scale){
+        public void Sample(bool onDesktop,bool down,int left,int top,double scale,int wheel=0){
             bool changed=down!=held;
             held=down;
             if(!onDesktop){Leave();return;}
@@ -61,16 +61,17 @@ namespace Minazuki
             if(!inside){
                 inside=true;
                 Push("mouseMoved",x,y,false);
-                if(!changed)return;
+                if(!changed&&wheel==0)return;
             }
             if(changed)dragging=down;
-            Push(!changed?"mouseMoved":down?"mousePressed":"mouseReleased",x,y,dragging);
+            if(wheel==0||changed)Push(!changed?"mouseMoved":down?"mousePressed":"mouseReleased",x,y,dragging);
+            if(wheel!=0)Push("mouseWheel",x,y,dragging,wheel);
         }
 
-        void Push(string type,double x,double y,bool down){
+        void Push(string type,double x,double y,bool down,int wheel=0){
             bool move=type=="mouseMoved";
             var packet=new Packet {type=type,x=x,y=y,buttons=down?1:0,
-                button=move&&!down?"none":"left",clickCount=move?0:1};
+                button=wheel!=0||move&&!down?"none":"left",clickCount=move||wheel!=0?0:1,deltaX=0,deltaY=wheel};
             // Keep only the newest pending position between consecutive edges.
             if(move&&queue.Last!=null&&queue.Last.Value.type=="mouseMoved")
                 queue.Last.Value=packet;

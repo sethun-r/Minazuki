@@ -11,6 +11,7 @@ header,nav,.previewBar,.pair,.switchrow,.current,.segment,.modeLabel,.learn,.act
 .spacer{flex:1}
 header{padding:0 var(--gutter);height:76px;gap:12px;border-bottom:1px solid var(--edge)}
 h1{font-size:25px;font-weight:650;letter-spacing:-.85px}
+h1 small{font-size:13px;letter-spacing:0;color:var(--muted);font-weight:500}
 #save{font-size:12px;color:var(--muted);margin:5px 0 0 3px}
 #save:before{content:"•";margin-right:12px;color:#55565d}
 #state{gap:8px;font-size:13px;color:#cdd0d7;margin-right:5px}
@@ -148,7 +149,7 @@ details .switchrow{margin-top:6px;color:#e2e2e6}
 #useAll:hover{background:#373943}
 #mediaControls .slider{min-height:30px}
 #mediaControls .switchrow{min-height:33px}
-#mouseHint{font-size:12px;line-height:1.4;margin:-1px 0 7px;max-width:50ch}
+#mouseHint,#musicControls p{font-size:12px;line-height:1.4;margin:-1px 0 7px;max-width:50ch}
 .assignHead{min-height:28px}
 .assignments .pair{min-height:38px}
 .assignments select{flex:1;max-width:66%;min-width:0;text-overflow:ellipsis}

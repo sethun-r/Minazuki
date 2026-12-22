@@ -17,6 +17,8 @@ namespace Minazuki
         readonly Timer save=new Timer{Interval=350};
         readonly string path=Path.Combine(Log.Folder,"settings.json");
         readonly WallStore store=new WallStore(Path.Combine(Log.Folder,"Wallpapers"));
+        readonly MusicFeed music=new MusicFeed();
+        string previewMusic="";
         readonly PowerReader power=new PowerReader();
         readonly JavaScriptSerializer json=new JavaScriptSerializer();
         readonly NotifyIcon tray;
@@ -42,6 +44,7 @@ namespace Minazuki
         public Controller(EventWaitHandle show,EventWaitHandle close,bool quiet){
             open=show;stop=close;wantsWindow=!quiet;
             options=Options.Load(path);startup=Startup.Enabled;
+            foreach(var item in options.papers)store.Identify(item);
             icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath)??SystemIcons.Application;
             summary.Enabled=false;
             menu.Items.Add(summary);
@@ -119,9 +122,9 @@ namespace Minazuki
                             Log.Add(notice);Refresh();
                         }
                     }
-                    if(cmd.type=="mediaReady"){lastErrorId="";readyPaper=cmd.key;Refresh();}
+                    if(cmd.type=="mediaReady"){lastErrorId="";readyPaper=cmd.key;music.Resend();Refresh();}
                 },Failed);
-                await scene.Open(environment,store);
+                await scene.Open(environment,store,music);
             }catch(Exception ex){
                 DropDesktop();Failed("Desktop connection failed. "+ex.Message);retry=DateTime.UtcNow.AddSeconds(10);
             }finally{attaching=false;}
@@ -147,7 +150,8 @@ namespace Minazuki
             window=new SettingsWindow(icon);
             window.FormClosed+=(s,e)=>{
                 if(ui!=null)ui.Dispose();
-                ui=null;window=null;lastStatus="";
+                ui=null;window=null;lastStatus="";previewMusic="";
+                Refresh();
                 if(save.Enabled)SaveNow();
             };
             window.Show();window.Activate();
@@ -157,7 +161,7 @@ namespace Minazuki
                     if(window!=null){MessageBox.Show(window,error,"Minazuki");if(window!=null)window.Close();}
                 }));
             });
-            await ui.Open(environment,store);
+            await ui.Open(environment,store,music);
         }
         async void ChooseFiles(){
             if(window==null||quitting||importing)return;
@@ -203,7 +207,8 @@ namespace Minazuki
         void OnCommand(Command cmd){
             bool changed=false;
             switch(cmd.type){
-                case "ready":lastStatus="";break;
+                case "ready":lastStatus="";previewMusic="";break;
+                case "musicPreview":previewMusic=cmd.key;music.Resend();break;
                 case "import":
                     if(window!=null&&!importing)window.BeginInvoke(new Action(ChooseFiles));
                     return;
@@ -223,6 +228,8 @@ namespace Minazuki
                     else if(cmd.key=="fit")paper.fit=cmd.value;
                     else if(cmd.key=="colors")paper.colors=cmd.value=="true";
                     else if(cmd.key=="mouseInteraction")paper.mouseInteraction=cmd.value=="true";
+                    else if(paper.Cosmo&&cmd.key=="music")paper.music=cmd.value=="true";
+                    else if(paper.Cosmo&&cmd.key=="onlineLyrics")paper.onlineLyrics=cmd.value=="true";
                     else return;
                     changed=paper.Normalize();
                     break;
@@ -295,6 +302,9 @@ namespace Minazuki
                 string msg=json.Serialize(new {type="scene",paper=active,settings=options.sliders,neutral=options.neutral,red,paused=paused||full});
                 if(msg!=lastScene){scene.Send(msg);lastScene=msg;}
             }
+            bool running=active!=null&&active.id==readyPaper&&!paused&&!full&&!rebuild;
+            bool visible=window!=null&&window.Visible&&window.WindowState!=FormWindowState.Minimized;
+            music.SetTargets(running?active:null,scene,visible?options.Find(previewMusic):null,ui);
             if(ui!=null&&ui.Ready){
                 string msg=json.Serialize(new {type="status",options,importing,importNumber,recent,activeId=active==null?"":active.id,red,paused,full,startup,source,notice,status,saveState,
                     mode=mode.ToString(),style,plan=reading.plan,planId=reading.planId,firmware=reading.asusInfo,overlay=reading.WindowsLabel,
@@ -314,7 +324,7 @@ namespace Minazuki
         protected override void Dispose(bool disposing){
             if(disposing){
                 if(!quitting){quitting=true;if(save.Enabled)SaveNow();DropDesktop();}
-                tray.Dispose();menu.Dispose();tick.Dispose();save.Dispose();icon.Dispose();
+                music.Dispose();tray.Dispose();menu.Dispose();tick.Dispose();save.Dispose();icon.Dispose();
             }
             base.Dispose(disposing);
         }

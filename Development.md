@@ -1,22 +1,26 @@
-# Minazuki 1.2 source
+# Minazuki 1.1 source
 
 The Windows package includes a ready-to-run installer and a Source folder.
 
 ## Rebuild on Windows
 
-Run Build.cmd from this directory on x64 Windows with .NET Framework 4.8 installed. It compiles the app into the payload directory, runs mode, mouse and import tests, and builds Minazuki-Setup.exe if NSIS 3 is installed in its usual location. Close any running copy of Minazuki from the tray before testing another build. The included EXE was cross-compiled against the .NET Framework 4.8 reference assemblies. A local rebuild can produce a different binary.
+Run Build.cmd from this directory on x64 Windows with .NET Framework 4.8 installed. The first build downloads Roslyn 3.11.0, Microsoft Windows SDK contracts 10.0.19041.1 and .NET Framework 4.8 reference assemblies 1.0.3 from NuGet into .build, checking each SHA-256 before extraction. It compiles the app into the payload directory, runs mode, mouse, music and import tests, and builds Minazuki-Setup.exe if NSIS 3 is installed in its usual location. Close any running copy of Minazuki from the tray before testing another build. The included EXE was cross-compiled against the .NET Framework 4.8 reference assemblies. A local rebuild can produce a different binary.
 
-The dependencies directory contains the Microsoft.Web.WebView2 1.0.3351.48 SDK components for .NET Framework and x64, plus the license and notice. The installed Evergreen runtime provides the browser. The app loads the two pages from the local web folder using WebView2 virtual host mapping. It has no server or account.
+The dependencies directory contains the Microsoft.Web.WebView2 1.0.3351.48 SDK components for .NET Framework and x64, plus the license and notice. NAudio.Core and NAudio.Wasapi 2.2.1 are included under the MIT license. The installed Evergreen runtime provides the browser. The app loads the two pages from the local web folder using WebView2 virtual host mapping. It has no server or account.
 
 ## Files
 
 - app/Library.cs imports copies under generated folder IDs, checks archive entries and resolves files within each wallpaper folder.
 - app/MediaServer.cs answers local WebView2 resource requests and streams video byte ranges. The app does not listen on a network port.
 - wallpaper/js/player.js handles muted playback, image pause frames, per-item fit and brightness, power colors, crossfades and fallback. Local HTML wallpapers run in a separate sandboxed frame. The host accepts control messages only from the built-in settings and desktop URLs.
+- app/WindowsPlayback.cs reads the current Windows media session on a worker. The title, artist, album, scaled cover and timeline stay in memory.
+- app/Spectrum.cs reads the default render endpoint using WASAPI loopback and computes 64 frequency bands per channel with a 2048-sample Hann window.
+- app/MusicFeed.cs shares one feed between the live desktop and preview. When both targets are inactive it releases the capture and clears the current song. Online lyrics require a separate preference. The host accepts only the current song, uses a fixed HTTPS endpoint and disallows redirects.
+- wallpaper/js/web-pause.js installs the DesktopHut callbacks inside recognized Cosmo frames at document creation. The host verifies eight SHA-256 file digests on import and startup. Other imports have no music feed.
 - app/Model.cs contains profile selection, settings validation and persistence.
 - app/Power.cs reads Windows power APIs and optionally the ASUS DSTS status through WMI. It never sets performance or fan modes.
 - app/Desktop.cs places a child window behind the icons on the primary display. The alternate layer uses the WorkerW child on a raised desktop.
-- app/DesktopMouse.cs monitors the primary mouse button and pointer only while an enabled import is ready on the desktop. It combines sampled positions with raw button edges to preserve quick clicks. It checks the window under the pointer and uses Explorer's accessibility hit test on button edges to exclude icons.
+- app/DesktopMouse.cs monitors the primary mouse button, wheel and pointer only while an enabled import is ready on the desktop. It combines sampled positions with raw button edges to preserve quick clicks. It checks the window under the pointer and uses Explorer's accessibility hit test on button edges to exclude icons.
 - app/MouseRoute.cs checks the active wallpaper, maps physical pixels to CSS coordinates and queues WebView2 mouse events in order. Movement is coalesced between button events. No clicks are sent to other OS windows.
 - app/Controller.cs handles the tray, the sign-in switch and messages between the settings window and wallpaper.
 - wallpaper/ contains the supplied Unohana Minazuki ASCII scene with the click trigger replaced by mode messages. The original portrait and font are preserved. The shader can render Silent in true grayscale.
@@ -41,6 +45,19 @@ For a Windows desktop check, import examples/Mouse-Test.web, assign it to all mo
 ## Import testing
 
 The Windows build runs LibraryTests.cs with generated fixtures. To also run the browser media tests, pass the built test executable a temporary output directory, followed by the paths to a short MP4, a WebM, a GIF, a WebP and the original supplied ASCII project ZIP, in that order. Run tests/media.py with the resulting catalog directory. The browser tests simulate the native message and resource transport. The original ZIP is a test input and is not required to install or run the app.
+
+## Cosmo checks
+
+The browser integration test takes the original Cosmo Media Player Pro v1.02 ZIP as a local fixture. The wallpaper is not redistributed. After Build.cmd, run these commands from the source directory. Substitute the actual ZIP path.
+
+~~~bat
+.build\csc\tools\csc.exe /nologo /target:exe /platform:x64 /out:payload\LibraryTests.exe /r:payload\Minazuki.exe /r:System.Web.Extensions.dll /r:System.IO.Compression.dll tests\LibraryTests.cs
+payload\LibraryTests.exe "%TEMP%\MinazukiCosmo" "C:\Downloads\Cosmo.zip"
+python tests\cosmo.py "%TEMP%\MinazukiCosmo"
+del payload\LibraryTests.exe
+~~~
+
+The test uses simulated media messages and local lyric responses. It checks the real page, cover art, timeline, audio callbacks, scrolling, preference synchronization and privacy controls. MusicTests.cs separately verifies the FFT with generated signals. On Windows, play a track visible in system media controls, pause, seek and switch tracks. Check that the sound meter follows the default output device and that switching off Windows media clears the player. A live device and a player that publishes metadata are required for these final checks.
 
 ## Detection and limits
 

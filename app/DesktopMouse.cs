@@ -8,7 +8,7 @@ using Microsoft.Web.WebView2.WinForms;
 
 namespace Minazuki
 {
-    // Explorer always owns the real desktop. Only mirror primary-button input
+    // Explorer always owns the real desktop. Only mirror pointer, wheel and primary-button input
     // into this page's WebView, never activate a window or consume a click.
     internal sealed class DesktopMouse : IDisposable
     {
@@ -85,6 +85,7 @@ namespace Minazuki
             if(GetRawInputData(handle,ReadInput,out raw,ref bytes,HeaderSize)!=MouseSize||raw.header.type!=0)return;
             if((raw.buttons&(swapped?4:1))!=0)Sample(true);
             if((raw.buttons&(swapped?8:2))!=0)Sample(false);
+            if((raw.buttons&0x0400)!=0)Sample(PrimaryDown(),-unchecked((short)raw.data));
         }
         static bool EmptyListSpace(IntPtr list,Point p){
             // The desktop list returns CHILDID_SELF on empty space. Reject
@@ -100,11 +101,11 @@ namespace Minazuki
             finally{if(items!=null&&Marshal.IsComObject(items))Marshal.ReleaseComObject(items);}
         }
 
-        void Sample(bool down){
+        void Sample(bool down,int wheel=0){
             if(disposed||target==""||web.IsDisposed||!web.IsHandleCreated)return;
             Point screen;
             if(!GetCursorPos(out screen)){haveSample=false;route.Sample(false,down,0,0,1);return;}
-            if(haveSample&&lastDown==down&&lastPosition==screen)return;
+            if(wheel==0&&haveSample&&lastDown==down&&lastPosition==screen)return;
             bool edge=lastDown!=down;
             haveSample=true;lastPosition=screen;lastDown=down;
             Point local=web.PointToClient(screen);
@@ -114,12 +115,12 @@ namespace Minazuki
                 bool list;
                 over=desktop.IsShellSurface(hit,out list);
                 // Hit test both ends of a click, not every high-rate mouse move.
-                if(over&&list&&edge)over=EmptyListSpace(hit,screen);
+                if(over&&list&&(edge||wheel!=0))over=EmptyListSpace(hit,screen);
             }
             if(disposed||target==""||web.IsDisposed)return;
             if(!over){route.Sample(false,down,0,0,1);return;}
             double dpi=GetDpiForWindow(web.Handle);
-            route.Sample(true,down,local.X,local.Y,(dpi>0?dpi/96.0:1)*web.ZoomFactor);
+            route.Sample(true,down,local.X,local.Y,(dpi>0?dpi/96.0:1)*web.ZoomFactor,wheel);
         }
         public void Dispose(){
             if(disposed)return;

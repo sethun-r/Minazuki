@@ -10,7 +10,7 @@
 <body>
 <header>
  <img src="mark.svg" width="42" height="42" alt="">
- <h1>Minazuki</h1>
+ <h1>Minazuki <small>v1.1</small></h1>
  <span id="save" aria-live="polite"></span>
  <div class="spacer"></div>
  <span id="state">Connecting</span>
@@ -62,6 +62,12 @@
     <div hidden id="mediaControls">
      <label class="switchrow" id="mouseRow"><span>Mouse interaction</span><input id="mouseInteraction" type="checkbox" role="switch" aria-describedby="mouseHint"></label>
      <p id="mouseHint"></p>
+     <div id="musicControls" hidden>
+      <label class="switchrow"><span>Windows media</span><input id="music" type="checkbox" role="switch" aria-describedby="musicHint"></label>
+      <p id="musicHint">Show the current song, cover and progress. The equalizer uses speaker output.</p>
+      <label class="switchrow"><span>Online lyrics</span><input id="onlineLyrics" type="checkbox" role="switch" aria-describedby="lyricsHint"></label>
+      <p id="lyricsHint">Send the song title and artist to LRCLIB for synced lyrics when available.</p>
+     </div>
      <div class="slider" id="rateRow"><label for="rate">Video speed</label><input id="rate" type="range" min="25" max="300" step="5"><output for="rate" id="rateValue"></output></div>
      <div class="slider"><label for="mediaLight">Brightness</label><input id="mediaLight" type="range" min="10" max="180"><output for="mediaLight" id="mediaLightValue"></output></div>
      <label id="fitRow" class="pair"><span>Screen fit</span><select id="fit"><option value="cover">Fill and crop</option><option value="contain">Fit entire image</option><option value="fill">Stretch</option></select></label>
