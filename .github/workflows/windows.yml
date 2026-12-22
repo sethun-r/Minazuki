@@ -13,6 +13,10 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Install the shipped package and open settings
+        shell: powershell
+        timeout-minutes: 3
+        run: .\tests\Startup.ps1
       - name: Build and run the Windows tests
         shell: cmd
         run: call Build.cmd
