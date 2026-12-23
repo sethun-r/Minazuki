@@ -389,6 +389,13 @@ impl Page {
                 let _ = self.controller.NotifyParentWindowPositionChanged();
             }
             let _ = self.controller.SetIsVisible(visible);
+            if let Ok(control) = self.core.cast::<ICoreWebView2_19>() {
+                let _ = control.SetMemoryUsageTargetLevel(if visible {
+                    COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL
+                } else {
+                    COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW
+                });
+            }
         }
     }
     pub fn lyrics(&self, id: &str, track: Option<&Track>) {

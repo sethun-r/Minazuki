@@ -1,3 +1,4 @@
+mod native;
 use minazuki::brand::{Brand, PROFILES};
 mod desktop;
 mod lyrics;
@@ -65,10 +66,23 @@ struct Imports {
     added: usize,
     errors: Vec<String>,
 }
+enum Surface {
+    Native(Box<native::Native>),
+    Web(Page),
+}
+impl Surface {
+    fn page(&self) -> Option<&Page> {
+        match self {
+            Self::Web(p) => Some(p),
+            _ => None,
+        }
+    }
+}
 struct App {
     // Controllers close before their parent windows and the browser environment.
     ui: Option<(Page, Window)>,
-    wall: Option<(Page, Desktop)>,
+    wall: Option<(Surface, Desktop)>,
+    native_failed: bool,
     env: Option<Environment>,
     tray: Tray,
     store: Store,
@@ -120,6 +134,7 @@ impl App {
         Ok(Self {
             ui: None,
             wall: None,
+            native_failed: false,
             env: None,
             tray: Tray::new()?,
             store,
@@ -192,17 +207,30 @@ impl App {
     }
     fn close(&mut self) {
         self.ui = None;
+        self.release_browser();
         self.preview.clear();
         if self.save_at.is_some() {
             self.save()
         }
     }
-    fn restart(&mut self) {
+    fn release_browser(&mut self) {
+        if self.ui.is_none() && !matches!(self.wall, Some((Surface::Web(_), _))) {
+            self.env = None
+        }
+    }
+    fn detach(&mut self) {
         if let Some((_, d)) = &mut self.wall {
             d.target("", &self.tray.window)
         }
         self.wall = None;
         self.ready_id.clear();
+        self.broken = false;
+        self.retry = Instant::now();
+        self.state = "Connecting";
+    }
+    fn restart(&mut self) {
+        self.detach();
+        self.native_failed = false;
         self.active_id.clear();
         self.broken = false;
         self.missing = false;
@@ -211,12 +239,31 @@ impl App {
         self.retry = Instant::now();
         self.poll_at = self.retry;
     }
-    fn attach(&mut self) -> Result<()> {
+    fn attach(&mut self, use_native: bool) -> Result<()> {
         self.retry = Instant::now() + Duration::from_secs(4);
         let Some(host) = Desktop::attach(self.options.prefer_worker) else {
             self.state = "Waiting for Explorer";
             return Ok(());
         };
+        if use_native {
+            match native::Native::new(
+                host.window.0,
+                &self.options,
+                self.red,
+                self.paused || self.full,
+            ) {
+                Ok(scene) => {
+                    self.wall = Some((Surface::Native(Box::new(scene)), host));
+                    self.state = "Running";
+                    self.release_browser();
+                    return Ok(());
+                }
+                Err(err) => {
+                    log(&format!("Direct3D unavailable. Using WebView2. {err:#}"));
+                    self.native_failed = true
+                }
+            }
+        }
         self.connect()?;
         let page = Page::open(
             self.env.as_ref().unwrap(),
@@ -224,10 +271,39 @@ impl App {
             false,
             &self.store,
         )?;
-        self.wall = Some((page, host));
+        self.wall = Some((Surface::Web(page), host));
         self.attached = Instant::now();
         self.state = "Connecting";
         Ok(())
+    }
+    fn fallback(&mut self, e: anyhow::Error) {
+        log(&format!(
+            "Native display failed. Switching to WebView2. {e:#}"
+        ));
+        self.native_failed = true;
+        self.detach();
+    }
+    fn sync_desktop(&mut self, imported: bool) {
+        let native = !imported && !self.options.web_renderer && !self.native_failed;
+        if self
+            .wall
+            .as_ref()
+            .is_some_and(|(surface, _)| native != matches!(surface, Surface::Native(_)))
+        {
+            self.detach();
+        }
+        if let Some((Surface::Native(scene), _)) = &mut self.wall {
+            if let Err(e) = scene.configure(&self.options, self.red, self.paused || self.full) {
+                self.fallback(e)
+            }
+        }
+        if self.wall.is_none() && Instant::now() >= self.retry {
+            if let Err(e) = self.attach(native && !self.native_failed) {
+                self.fault(format!("Desktop connection failed. {e:#}"));
+                self.retry = Instant::now() + Duration::from_secs(15)
+            }
+        }
+        self.release_browser();
     }
     fn fault(&mut self, msg: String) {
         self.state = "Needs attention";
@@ -250,14 +326,10 @@ impl App {
             self.poll_at = now + Duration::from_millis(500);
             self.power.read(&mut self.reading);
             self.full = self.options.pause_full && desktop::fullscreen();
-            if self.wall.as_mut().is_some_and(|(_, d)| !d.place()) {
+            if self.wall.as_mut().is_some_and(|(s, d)| {
+                !d.place() || matches!(s,Surface::Native(scene) if scene.resized())
+            }) {
                 self.restart()
-            }
-            if self.wall.is_none() && now >= self.retry {
-                if let Err(e) = self.attach() {
-                    self.fault(format!("Desktop connection failed. {e:#}"));
-                    self.retry = now + Duration::from_secs(15)
-                }
             }
             if self.wall.is_some()
                 && self.state == "Connecting"
@@ -436,6 +508,11 @@ impl App {
                     self.full = flag && desktop::fullscreen();
                     true
                 }
+                "webRenderer" => {
+                    o.web_renderer = flag;
+                    self.restart();
+                    true
+                }
                 "preferWorker" => {
                     o.prefer_worker = flag;
                     self.restart();
@@ -519,7 +596,7 @@ impl App {
     fn wall_command(&mut self, c: Command) {
         match c.kind.as_str() {
             "ready" => {
-                if let Some((page, _)) = &mut self.wall {
+                if let Some((Surface::Web(page), _)) = &mut self.wall {
                     page.loaded()
                 }
                 self.ready_id.clear()
@@ -568,7 +645,10 @@ impl App {
                 self.notice = "The local copy of this wallpaper is missing. Add it again.".into()
             }
         }
-        let p = chosen.filter(|_| !self.missing);
+        let imported = chosen.is_some() && !self.missing;
+        self.sync_desktop(imported);
+        let o = &self.options;
+        let p = o.active(self.last_mode).filter(|_| !self.missing);
         let active = p.map_or("", |p| p.id.as_str());
         let style = p.filter(|_| !self.broken).map_or_else(
             || {
@@ -597,7 +677,7 @@ impl App {
         let pause = self.paused || self.full;
         let running =
             p.filter(|p| !pause && self.wall.is_some() && p.id == self.ready_id && !self.broken);
-        if let Some((page, desktop)) = &mut self.wall {
+        if let Some((Surface::Web(page), desktop)) = &mut self.wall {
             desktop.target(
                 running
                     .filter(|p| p.mouse_interaction)
@@ -612,6 +692,13 @@ impl App {
             .wall
             .as_ref()
             .map_or("Disconnected", |(_, d)| d.layout());
+        let renderer = match &self.wall {
+            Some((Surface::Native(_), _)) => "Built-in wallpaper uses Direct3D 11.",
+            Some((Surface::Web(_), _)) if imported => "Imported wallpaper uses WebView2.",
+            Some(_) if self.native_failed => "Direct3D unavailable. Using WebView2.",
+            Some(_) => "Built-in wallpaper uses WebView2.",
+            None => "Waiting for a desktop.",
+        };
         let mut preview = None;
         if let Some((page, window)) = &mut self.ui {
             if page.ready {
@@ -619,7 +706,7 @@ impl App {
      "recent":self.recent,"activeId":active,"red":self.red,"paused":self.paused,"full":self.full,"startup":self.startup,
      "source":source,"notice":self.notice,"status":status,"saveState":self.save_state,"mode":mode,"style":style,
      "plan":self.reading.plan,"planId":self.reading.plan_id,"firmware":self.reading.firmware,"overlay":self.reading.windows_label(),
-     "layout":layout,"canLearn":!self.reading.key().is_empty()}).to_string());
+     "layout":layout,"renderer":renderer,"canLearn":!self.reading.key().is_empty()}).to_string());
                 if window.visible() {
                     preview = o.find(&self.preview)
                 }
@@ -644,7 +731,7 @@ impl App {
     }
     fn pages(&self) -> [Option<&Page>; 2] {
         [
-            self.wall.as_ref().map(|v| &v.0),
+            self.wall.as_ref().and_then(|v| v.0.page()),
             self.ui.as_ref().map(|v| &v.0),
         ]
     }
@@ -701,10 +788,30 @@ impl App {
             self.open()
         }
         let mut msg = MSG::default();
+        let pacer = native::Pacer::new();
         'messages: loop {
+            let deadline = match &self.wall {
+                Some((Surface::Native(scene), _)) => scene.deadline(),
+                _ => None,
+            };
             unsafe {
-                let result = GetMessageW(&mut msg, null_mut(), 0, 0);
-                if result <= 0 {
+                if let Some(due) = deadline {
+                    pacer.wait(due);
+                    if Instant::now() >= due {
+                        if let Some((Surface::Native(scene), _)) = &mut self.wall {
+                            if let Err(err) = scene.paint() {
+                                self.fallback(err);
+                                self.refresh()
+                            }
+                        }
+                    }
+                    if PeekMessageW(&mut msg, null_mut(), 0, 0, PM_REMOVE) == 0 {
+                        continue;
+                    }
+                    if msg.message == WM_QUIT {
+                        break;
+                    }
+                } else if GetMessageW(&mut msg, null_mut(), 0, 0) <= 0 {
                     break;
                 }
                 TranslateMessage(&msg);
@@ -724,7 +831,7 @@ impl App {
                                 page.resize(w.visible())
                             }
                         }
-                        if let Some((page, d)) = &self.wall {
+                        if let Some((Surface::Web(page), d)) = &self.wall {
                             if h == d.window.0 {
                                 page.resize(true)
                             }
@@ -771,14 +878,19 @@ impl App {
                 self.panel_command(c);
                 dirty = true
             }
-            while let Some(c) = self.wall.as_ref().and_then(|v| v.0.rx.try_recv().ok()) {
+            while let Some(c) = self
+                .wall
+                .as_ref()
+                .and_then(|v| v.0.page())
+                .and_then(|p| p.rx.try_recv().ok())
+            {
                 self.wall_command(c);
                 dirty = true
             }
             if dirty {
                 self.refresh()
             }
-            if let Some((page, d)) = &mut self.wall {
+            if let Some((Surface::Web(page), d)) = &mut self.wall {
                 page.dispatch(&mut d.route)
             }
         }
