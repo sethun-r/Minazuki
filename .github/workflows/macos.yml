@@ -6,9 +6,19 @@ on:
 permissions:
   contents: read
 jobs:
+  compatibility:
+    name: Check AppKit build on Intel macOS 15
+    runs-on: macos-15-intel
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check deployment target and WebKit APIs
+        run: xcrun clang -fobjc-arc -fblocks -mmacosx-version-min=13 -fsyntax-only macos/Desktop.m
   universal:
     name: Build universal app and test on Apple Silicon
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -18,7 +28,9 @@ jobs:
         run: |
           rustup target add aarch64-apple-darwin x86_64-apple-darwin
           uname -m
+          test "$(uname -m)" = arm64
           sw_vers
+          xcrun clang -fobjc-arc -fblocks -mmacosx-version-min=13 -fsyntax-only macos/Desktop.m
       - name: Check Rust behavior
         run: cargo test --locked
       - name: Build and sign both Mac architectures
