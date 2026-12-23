@@ -5,6 +5,8 @@
 const canvas=document.querySelector('canvas'), stage=canvas.parentElement;
 const preview=canvas.hasAttribute('data-preview'), host=window.chrome&&window.chrome.webview;
 const original=window.minazuki;
+const mac=location.protocol==='minazuki:';
+const prefix=mac?'minazuki://':'https://';
 const report=(type,key='',message='')=>{if(!preview&&host)host.postMessage({type,key,message});};
 let latest=null,live=null,pending=null,broken='',hideTimer=0;
 let previewTarget='';
@@ -93,7 +95,7 @@ function update(layer){
  setInput(layer,layer===live && layer.ready && !paused && p.mouseInteraction!==false);
  layer.frame.style.filter=(p.colors?(latest.red?'grayscale(1) sepia(1) saturate(8) hue-rotate(310deg) ':'grayscale(1) '):'')+'brightness('+(p.brightness/100)+')';
  if(layer.kind==='web'){
-  if(layer.ready && el.contentWindow)el.contentWindow.postMessage({minazukiPause:paused},new URL(p.Url).origin);
+  if(layer.ready && el.contentWindow)el.contentWindow.postMessage({minazukiPause:paused},mac?'*':new URL(p.Url).origin);
   return;
  }
  el.style.objectFit=p.fit;
@@ -149,7 +151,7 @@ function configure(msg){
  if(!p || broken===id){revealNative();return;}
  if(live && live.id===id&&live.url===url){update(live);return;}
  if(pending){update(pending);return;}
- if(!/^[a-f0-9]{32}$/.test(id)||typeof p.Url!=='string'||!p.Url.startsWith('https://'+id+'.paper.example/')){revealNative();return;}
+ if(!/^[a-f0-9]{32}$/.test(id)||typeof p.Url!=='string'||!p.Url.startsWith(prefix+id+'.paper.example/')){revealNative();return;}
  const frame=document.createElement('div');
  frame.className='mediaLayer';
  frame.inert=true;

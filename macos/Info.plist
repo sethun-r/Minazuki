@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key><string>Minazuki</string>
+    <key>CFBundleDisplayName</key><string>Minazuki</string>
+    <key>CFBundleIdentifier</key><string>com.sethun-r.minazuki</string>
+    <key>CFBundleExecutable</key><string>Minazuki</string>
+    <key>CFBundleShortVersionString</key><string>2.1.0</string>
+    <key>CFBundleVersion</key><string>210</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleIconFile</key><string>Minazuki.icns</string>
+    <key>LSMinimumSystemVersion</key><string>13.0</string>
+    <key>LSMultipleInstancesProhibited</key><true/>
+    <key>NSPrincipalClass</key><string>NSApplication</string>
+    <key>NSHighResolutionCapable</key><true/>
+    <key>NSHumanReadableCopyright</key><string>Minazuki • T4X</string>
+</dict>
+</plist>

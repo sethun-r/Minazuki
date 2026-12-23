@@ -1,0 +1,59 @@
+name: macOS universal build and tests
+on:
+  push:
+    branches: [main, macos-click]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  universal:
+    name: Build universal app and test on Apple Silicon
+    runs-on: macos-15
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Prepare Mac toolchains
+        run: |
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          uname -m
+          sw_vers
+      - name: Check Rust behavior
+        run: cargo test --locked
+      - name: Build and sign both Mac architectures
+        run: bash macos/build.sh
+      - name: Test AppKit, WebKit, click colors and imports
+        timeout-minutes: 3
+        run: target/mac/Minazuki.app/Contents/MacOS/Minazuki --self-test
+      - name: Package Mac download
+        run: |
+          mkdir dist
+          ditto -c -k --keepParent --norsrc target/mac/Minazuki.app dist/Minazuki-macOS-Universal.zip
+          cd dist
+          shasum -a 256 Minazuki-macOS-Universal.zip > Minazuki-macOS-SHA256.txt
+          cat Minazuki-macOS-SHA256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Minazuki-macOS
+          path: dist/
+          if-no-files-found: error
+  intel:
+    name: Test the packaged app on Intel
+    needs: universal
+    runs-on: macos-15-intel
+    timeout-minutes: 8
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Minazuki-macOS
+      - name: Verify archive, code signature and WebKit launch
+        timeout-minutes: 3
+        run: |
+          uname -m
+          test "$(uname -m)" = x86_64
+          shasum -a 256 -c Minazuki-macOS-SHA256.txt
+          ditto -xk Minazuki-macOS-Universal.zip .
+          codesign --verify --deep --strict --verbose=2 Minazuki.app
+          lipo -verify_arch x86_64 arm64 Minazuki.app/Contents/MacOS/Minazuki
+          Minazuki.app/Contents/MacOS/Minazuki --self-test

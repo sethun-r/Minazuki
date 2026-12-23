@@ -12,7 +12,13 @@ fn main() {
         std::process::exit(1);
     }
 }
-#[cfg(not(windows))]
+#[cfg(any(target_os = "macos", test))]
+mod mac;
+#[cfg(target_os = "macos")]
 fn main() {
-    eprintln!("Minazuki needs Windows 10 or 11 and WebView2.")
+    mac::run()
+}
+#[cfg(not(any(windows, target_os = "macos")))]
+fn main() {
+    eprintln!("Minazuki runs on macOS and Windows.")
 }

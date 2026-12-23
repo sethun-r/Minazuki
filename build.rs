@@ -43,7 +43,53 @@ fn hlsl(name: &str) -> String {
     .replace("color=float4(", "return float4(")
     .replace("for(int i=0;i<12;i++)", "[unroll] for(int i=0;i<12;i++)")
 }
+fn mac_host() {
+    let arch = match env::var("CARGO_CFG_TARGET_ARCH").unwrap().as_str() {
+        "aarch64" => "arm64",
+        "x86_64" => "x86_64",
+        _ => panic!("Unsupported macOS target"),
+    };
+    let object = PathBuf::from(env::var_os("OUT_DIR").unwrap()).join("Desktop.o");
+    println!("cargo:rerun-if-changed=macos");
+    let status = std::process::Command::new("xcrun")
+        .args([
+            "--sdk",
+            "macosx",
+            "clang",
+            "-arch",
+            arch,
+            "-mmacosx-version-min=13.0",
+            "-fobjc-arc",
+            "-fblocks",
+            "-O2",
+            "-Wall",
+            "-Werror=return-type",
+            "-c",
+            "macos/Desktop.m",
+            "-o",
+        ])
+        .arg(&object)
+        .status()
+        .expect("Install the Xcode command-line tools");
+    assert!(status.success(), "Failed to compile macOS host");
+    println!("cargo:rustc-link-arg-bin=Minazuki={}", object.display());
+    for name in [
+        "Cocoa",
+        "WebKit",
+        "CoreGraphics",
+        "ApplicationServices",
+        "ServiceManagement",
+    ] {
+        println!("cargo:rustc-link-lib=framework={name}");
+    }
+    println!("cargo:rustc-link-lib=objc");
+}
+
 fn main() {
+    if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
+        mac_host();
+        return;
+    }
     for f in [
         "app/scene.hlsl",
         "wallpaper/shaders/field.js",

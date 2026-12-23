@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: minazuki:; media-src minazuki:; frame-src minazuki:; base-uri 'none'; form-action 'none'">
+<title>Minazuki</title>
+<link rel="stylesheet" href="../ui/style.css">
+<link rel="stylesheet" href="settings.css">
+</head>
+<body>
+<header>
+ <img src="../ui/mark.svg" width="42" height="42" alt="">
+ <h1>Minazuki <small>v2.1.0</small></h1>
+ <div class="spacer"></div>
+ <span id="state" aria-live="polite">Starting</span>
+ <button id="pause" class="action">Pause</button>
+</header>
+<main>
+ <section class="left">
+  <div class="showcase">
+   <div class="screen">
+    <canvas data-preview aria-label="Wallpaper preview"></canvas>
+    <button id="try" aria-label="Switch preview color"></button>
+    <p id="previewError" hidden></p>
+   </div>
+   <div class="previewBar"><span id="previewName">Preview</span><button id="switch" class="action">Switch to red</button></div>
+  </div>
+  <div class="modeBox">
+   <h2>Now on your desktop</h2>
+   <div class="current"><strong id="look"></strong></div>
+   <p id="hint"></p>
+  </div>
+  <div class="bottom">
+   <label class="switchrow"><span>Click desktop to switch color</span><input id="clicks" type="checkbox" role="switch"></label>
+   <label class="switchrow"><span>Open at login</span><input id="login" type="checkbox" role="switch"></label>
+   <p class="foot">Close this window to keep your wallpaper running. Use the half-circle icon in the menu bar to reopen Minazuki.</p>
+  </div>
+ </section>
+ <section class="right">
+  <nav aria-label="Settings">
+   <button data-tab="papers" aria-pressed="true">Wallpapers</button>
+   <button data-tab="art" aria-pressed="false">Appearance</button>
+   <div class="spacer"></div><button class="link" id="reset" hidden>Reset</button>
+  </nav>
+  <div id="papers">
+   <div class="pair libraryHead"><h2>My wallpapers</h2><button class="action" id="add">＋ Add wallpaper</button></div>
+   <p class="formats">Choose a .web file, HTML page, ZIP project, video or image.</p>
+   <div class="picker" id="collection" role="group" aria-label="Choose wallpaper"></div>
+   <div id="editor">
+    <div class="pair"><b id="selectedName"></b><button id="remove" class="link">Remove</button></div>
+    <p id="originalHint">Click the preview to try the color transition. You can adjust the animation and effects in Appearance.</p>
+    <section id="custom" hidden>
+     <label class="switchrow" id="mouseRow"><span>Mouse interaction</span><input type="checkbox" role="switch" id="mouseInteraction"></label>
+     <p id="mouseHint">Try moving, clicking and dragging inside an interactive web wallpaper.</p>
+     <div id="media"></div>
+     <label id="fitRow" class="pair">Screen fit<select id="fit"><option value="cover">Fill and crop</option><option value="contain">Fit entire image</option><option value="fill">Stretch</option></select></label>
+    </section>
+    <button id="apply" class="action">Set wallpaper</button>
+   </div>
+   <p class="formats">Imports stay on this Mac. Web wallpapers need their files bundled locally. Videos loop with sound off.</p>
+  </div>
+  <div id="art" hidden>
+   <div id="sliders"></div>
+   <label class="switchrow accents"><span>Original color accents in monochrome</span><input role="switch" type="checkbox" id="accents"></label>
+  </div>
+ </section>
+</main>
+<div id="notice" role="status" hidden><span id="note"></span><button id="dismiss" aria-label="Dismiss">×</button></div>
+<script src="../wallpaper/assets/figure.js"></script>
+<script src="../wallpaper/fonts/atlas.js"></script>
+<script src="../wallpaper/shaders/field.js"></script>
+<script src="../wallpaper/js/main.js"></script>
+<script src="../wallpaper/js/player.js"></script>
+<script src="settings.js"></script>
+</body>
+</html>

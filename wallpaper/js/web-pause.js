@@ -48,6 +48,10 @@
    }catch(e){}
   });
  }
+ // WebKit reports an opaque origin for some custom schemes. Accept only
+ // the containing window for the boolean pause signal.
+ const localParent=event=>event.source===parent && (location.protocol==='minazuki:'
+   ? (event.origin==='null'||event.origin==='minazuki://app') : event.origin==='https://minazuki.example');
  const request=window.requestAnimationFrame.bind(window);
  const queue=new Map();
  let paused=false;
@@ -59,7 +63,7 @@
  window.cancelAnimationFrame=id=>{queue.delete(id);cancel(id);};
  const active=new Set();
  window.addEventListener('message',event=>{
-  if(event.source!==parent ||event.origin!=='https://minazuki.example'||typeof event.data?.minazukiPause!=='boolean')return;
+  if(!localParent(event)||typeof event.data?.minazukiPause!=='boolean')return;
   if(paused===event.data.minazukiPause)return;
   paused=event.data.minazukiPause;
   try{window.wallpaperPropertyListener?.setPaused?.(paused);}catch(e){}
