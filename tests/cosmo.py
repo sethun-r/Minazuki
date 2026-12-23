@@ -155,8 +155,9 @@ with sync_playwright() as pw:
     ui.click('[data-id=""]')
     assert not ui.locator('#musicControls').is_visible()
     scene(desk,None)
-    desk.wait_for_timeout(600)
-    assert desk.locator('iframe').count()==0
+    # The preview is foreground. Chromium may defer the desktop's fade timer.
+    assert desk.evaluate("Array.from(document.querySelectorAll('iframe')).every(f=>f.style.pointerEvents==='none')")
+    wait(desk,"document.querySelectorAll('iframe').length===0")
     assert not errors,errors
     assert not external,external
     print('Settings preview, shared settings, opt-in timed lyrics, disabling media and built-in isolation passed.',flush=True)

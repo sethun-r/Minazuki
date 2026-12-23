@@ -1,6 +1,6 @@
 """Run with the JSON output of the Rust fixtures example. No network or Windows desktop needed."""
 import json, os, pathlib, shutil, sys, urllib.parse
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 root = pathlib.Path(__file__).resolve().parents[1]
 packets = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding='utf-8-sig'))
 paper_id = 'a' * 32
@@ -49,6 +49,11 @@ with sync_playwright() as pw:
         for packet in packets:
             cdp.send('Input.dispatchMouseEvent',packet)
 
+    def sync_input():
+        # A cross-process iframe's compositor hit region can lag its DOM.
+        # Wait for two submitted frames after changing pointer-events.
+        page.evaluate("()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))")
+
     def ready(item):
         page.wait_for_function("id=>events.some(e=>e.type==='mediaReady' && e.key===id)",arg=item['id'],timeout=5000)
         page.wait_for_timeout(450)
@@ -74,14 +79,15 @@ with sync_playwright() as pw:
     for p,paused in [(dict(paper,mouseInteraction=False),False),(paper,True)]:
         scene(p,paused)
         assert page.evaluate("document.elementFromPoint(80,100)?.tagName!=='IFRAME'")
-        page.wait_for_timeout(100)
+        sync_input()
         frame.evaluate('log.length=0')
         send()
-        assert frame.evaluate('log.length')==0
+        sync_input()
+        assert frame.evaluate('log')==[],frame.evaluate('log')
     scene(paper)
-    page.wait_for_timeout(100)
+    sync_input()
     send()
-    assert frame.evaluate("log.some(r=>r[0]==='click')")
+    frame.wait_for_function("log.some(r=>r[0]==='click')",timeout=4000)
     assert frame==page.frame(url=paper['Url'])
     scene(other)
     assert page.evaluate("document.querySelector('iframe').style.pointerEvents==='none'")
@@ -90,8 +96,7 @@ with sync_playwright() as pw:
     assert disabled.evaluate('log.length')==0
     scene()
     assert page.evaluate("Array.from(document.querySelectorAll('iframe')).every(f=>f.style.pointerEvents==='none')")
-    page.wait_for_timeout(500)
-    assert page.locator('iframe').count()==0
+    expect(page.locator('iframe')).to_have_count(0,timeout=5000)
     print('Default, live disable, pause, re-enable, switch, and built-in isolation passed.',flush=True)
 
     page.goto(host+'/ui/index.html')
@@ -119,11 +124,14 @@ with sync_playwright() as pw:
     assert preview.evaluate("log.some(r=>r[0]==='pointermove'&&r[3]===1)&&log.some(r=>r[0]==='click')")
     page.click('#mouseInteraction')
     assert page.evaluate("events.at(-1)")==dict(type='paper',key='mouseInteraction',message=paper_id,value='false')
+    sync_input()
     preview.evaluate('log.length=0')
     preview_gesture()
-    assert preview.evaluate("log.length")==0
+    sync_input()
+    assert preview.evaluate("log")==[],preview.evaluate("log")
     page.click('#mouseInteraction')
     assert page.evaluate("events.at(-1).value==='true'")
+    sync_input()
     preview_gesture()
     assert preview.evaluate("log.some(r=>r[0]==='mousedown')")
     page.click('[data-id="'+other_id+'"]')
