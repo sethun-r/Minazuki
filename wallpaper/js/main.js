@@ -11,7 +11,20 @@ function notify(type, message) {
   if (label) {label.hidden=false;label.textContent=message;}
  }
 }
-try {
+// Imports use the same player page. Defer WebGL, shaders and the portrait
+// until the built-in scene is actually visible.
+let engine;
+window.minazuki={
+ configure(msg) {
+  try {
+   if(!engine)engine=createRenderer();
+   engine.configure(msg);
+  } catch(e){notify('error',e.message);}
+ },
+ suspend(msg){engine?.configure(msg);}
+};
+if(!preview&&!host)window.minazuki.configure({type:'scene'});
+function createRenderer() {
 const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:false,powerPreference:'low-power'});
 if(!gl)throw Error('WebGL 2 is unavailable. Check your graphics driver and WebView2.');
 const opts={density:100,size:6,speed:100,particles:100,blood:100,glow:100,fog:100,light:100,transition:100,fps:60,motion:100,neutral:true};
@@ -52,7 +65,7 @@ function configure(msg){
  paused=nextPaused;configured=true;paintOnce=paintOnce||edited;
  schedule();
 }
-window.minazuki={configure};
+
 
 function invalidate(){dirty=true;paintOnce=true;last=nextFrame=0;schedule();}
 new ResizeObserver(invalidate).observe(canvas);
@@ -153,7 +166,8 @@ img.onload=()=>{
  loaded=true;schedule();
 };
 img.onerror=()=>notify('error','The portrait could not be loaded.');
-img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(figure());
+img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(figure(preview?800:1600));
 
-} catch(e){console.error(e);}
+return {configure};
+}
 })();

@@ -367,7 +367,7 @@ impl Gpu {
             None,
             Some(&mut buf),
         )?;
-        ctx.PSSetConstantBuffers(0, Some(&[buf.clone()]));
+        ctx.PSSetConstantBuffers(0, Some(std::slice::from_ref(&buf)));
         Ok(Self {
             dev,
             ctx,
@@ -405,15 +405,15 @@ impl Gpu {
         );
         if frame.state != 0 {
             self.ctx
-                .PSSetShaderResources(2, Some(&[self.water[0].sample.clone()]));
+                .PSSetShaderResources(2, Some(std::slice::from_ref(&self.water[0].sample)));
             self.pass(0, &self.water[1]);
             self.water.swap(0, 1);
         }
         self.ctx
-            .PSSetShaderResources(2, Some(&[self.water[0].sample.clone()]));
+            .PSSetShaderResources(2, Some(std::slice::from_ref(&self.water[0].sample)));
         self.pass(1, &self.cells);
         self.ctx
-            .PSSetShaderResources(4, Some(&[self.cells.sample.clone()]));
+            .PSSetShaderResources(4, Some(std::slice::from_ref(&self.cells.sample)));
         self.pass(2, &self.screen);
         self.ctx.PSSetShaderResources(4, Some(&[None]));
     }

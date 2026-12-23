@@ -1,8 +1,8 @@
-# Minazuki 2.0.0 development
+# Minazuki 2.1.0 development
 
 ## Build the Windows application
 
-Use x64 Windows, the stable Rust MSVC toolchain, Visual Studio C++ Build Tools, the Windows 10 or 11 SDK and the Evergreen WebView2 Runtime. NSIS 3 is required to build the installer.
+Use x64 Windows, the stable Rust MSVC toolchain, Visual Studio C++ Build Tools, the Windows 10 or 11 SDK (including rc.exe and fxc.exe) and the Evergreen WebView2 Runtime. NSIS 3 is required to build the installer.
 
 ~~~bat
 rustup target add x86_64-pc-windows-msvc
@@ -17,7 +17,9 @@ The build runs the Rust tests and compiles the native application using Cargo.lo
 - **src/host/platform.rs** handles the Win32 message loop callbacks, file picker, single-instance signals, startup registration and tray commands. Window messages are queued so that reentrant callbacks cannot borrow the controller twice.
 - **src/host/desktop.rs** places a child window behind the desktop icon view on the primary display. Compatibility mode uses the alternate WorkerW surface where available. The mouse handler checks the foreground surface and excludes desktop icons at button edges. It registers raw mouse input only when an interactive import has loaded.
 - **src/mouse.rs** maps physical screen coordinates to CSS pixels. It preserves the ordering of button edges and coalesces queued motion. WebView2 dispatches the resulting events inside the page.
-- **src/model.rs** validates saved options and mode assignments. **src/host/power.rs** reads power plans and overlays, with optional ASUS DSTS queries on a worker thread. It never sets power or fan modes.
+- **src/brand.rs** defines manufacturer matching, mode names, plan aliases and allowed sources. **src/model.rs** migrates old settings, restores per-brand preferences and selects colors and wallpaper slots. **src/host/power.rs** reads power plans and overlays. Only the selected ASUS or Lenovo profile starts a firmware reader. A worker calls ASUS DSTS or Lenovo GetSmartFanMode through WMI. Neither method changes power settings.
+- **src/host/native.rs** draws the built-in scene in Direct3D 11. The small fluid and cell textures feed a full-resolution glyph pass. A one-shot timer paces presentation while allowing window messages through. On driver failure the host switches to WebView2. Closing the last browser surface releases its environment.
+- **build.rs** combines **app/scene.hlsl** with the existing GLSL passes and builds shader bytecode with the Windows SDK. The glyphs come from **wallpaper/fonts/atlas.js**. If the portrait changes, run **python tests/texture.py** with Playwright and Chromium to refresh **app/figure.rg.z**. The file stores two channels for brightness and coverage.
 - **src/catalog.rs** imports copies into randomly named folders and validates paths, ZIP limits, file types and metadata. **src/host/web.rs** maps the trusted web pages and handles per-import origins. **src/host/stream.rs** serves bounded video ranges through a read-only COM stream. No local listening socket is required.
 - **src/host/media.rs** uses Windows media sessions for song information and WASAPI render loopback for audio. **src/audio.rs** produces 64 FFT magnitudes per channel. The app stops its workers when no recognized Cosmo view is active. **src/host/lyrics.rs** restricts optional queries to LRCLIB using the current song. Lyrics are disabled by default.
 - **ui/** contains the controls and preview. **wallpaper/** contains the supplied ASCII scene and WebGL renderer. **wallpaper/js/player.js** swaps imported layers, handles playback and applies mouse settings. **wallpaper/js/web-pause.js** installs pause handling and the Cosmo callbacks. The Rust host verifies eight Cosmo assets on import and reload.
@@ -27,12 +29,20 @@ The build runs the Rust tests and compiles the native application using Cargo.lo
 
 Run **cargo test --locked** for portable tests of power mode selection, v1 settings, media timing, FFT, mouse routing, range parsing, imports and isolation. Windows builds additionally exercise the native COM stream and loopback sample formats.
 
-The Windows workflow installs a checksum-verified v1.1.1 fixture from Git history on a clean hosted runner, opens settings, seeds a wallpaper library and upgrades the running application. It verifies that the installed app matches the build and that normal launch and a second launch after tray startup both reach a responsive settings page. It checks graceful shutdown and compares the settings and wallpaper hashes. The installer test is restricted to an isolated GitHub-hosted Windows runner.
+The Windows workflow installs the checksum-verified v2.0.0 installer from GitHub Releases on a clean hosted runner, opens settings, seeds a wallpaper library and upgrades the running application. It verifies that the installed app matches the build and that normal launch and a second launch after tray startup both reach a responsive settings page. It checks graceful shutdown and compares the settings and wallpaper hashes. The installer test is restricted to an isolated GitHub-hosted Windows runner.
 
 An additional Windows integration test opens the real wallpaper page in a WebView2 window with an isolated data folder. It imports a local .web file, verifies the contents of a byte-range response and dispatches a drag and click through the native Rust route. It does not replace the desktop. Run it on a Windows desktop with WebView2 installed.
 
 ~~~bat
 cargo test --locked --release --target x86_64-pc-windows-msvc --bin Minazuki webview_import_and_input -- --ignored --nocapture
+~~~
+
+### Built-in renderer and RAM
+
+Run the following after building on Windows with PowerShell 7. The test uses a temporary 1920 × 1080 window in place of Explorer. It starts fresh processes for Direct3D 11 (WARP software rendering on CI) and WebView2 with the same monochrome built-in scene and default appearance settings. Each run opens the settings preview and closes it before sampling memory. It checks the browser process count and reports the median private working set of the test process and descendants after warm-up. This comparison excludes GPU memory. It measures the renderer fixture, so expect different numbers on a physical laptop. The Direct3D test also reads back pixels to check monochrome, red, transitions, reversal, accents, resizing the character grid and pause.
+
+~~~bat
+pwsh -File tests\Memory.ps1
 ~~~
 
 ## Browser integration
@@ -54,4 +64,4 @@ python tests\cosmo.py target\cosmo
 
 The browser tests use local files, simulated WebView2 messages and simulated lyrics and media data. The mouse test sends the Rust event packets through Chromium at 150% scaling. For a physical desktop check, import **examples\Mouse-Test.web** and use the pointer on empty desktop space. Confirm movement, clicks, scrolling, dragging and the per-item switch. Check that desktop icons and foreground applications remain usable.
 
-On an ASUS laptop, change modes with Fn + F5 and check the assignments. With Cosmo, play a song exposed by Windows media controls, then pause, seek, switch tracks and change the default output device. Verify that disabling Windows media clears the player. These device checks require a real desktop and playback source.
+Check Fn + F5 on ASUS and Fn + Q on Lenovo models with supported firmware. Compare each detected mode and color with the vendor app. On other profiles compare plan and Windows power mode changes. Switch brands twice and confirm the original source and learned matches return. With Cosmo, play a song exposed by Windows media controls, then pause, seek, switch tracks and change the default output device. Verify that disabling Windows media clears the player. These device checks require a real desktop and playback source.

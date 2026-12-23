@@ -1,4 +1,4 @@
-MINAZUKI 2.0.0   /   Windows 11 x64
+MINAZUKI 2.1.0   /   Windows 11 x64
 
 INSTALL OR UPDATE
 1. Extract the ZIP. Open Minazuki-Setup.exe and finish setup.
@@ -6,17 +6,26 @@ INSTALL OR UPDATE
    If v1.1 is stuck in the system tray, setup will ask it to exit.
 2. Leave Open Minazuki checked. It puts the wallpaper behind the icons on
    your main display. Exit any other live wallpaper app using that screen.
-3. Plug in your ASUS laptop. Change modes in Armoury Crate or with Fn + F5.
-   Watch Detected mode in Minazuki as you switch.
+3. Check Power sync > Laptop brand. Minazuki suggests a profile based
+   on the manufacturer reported by Windows. Choose a different profile
+   at any time. Watch Detected mode while switching power modes.
+
+LAPTOP PROFILES
+On compatible ASUS ROG / TUF and Lenovo Legion / LOQ models, Automatic
+reads firmware and Windows settings. Try Armoury Crate or Fn + F5 on ASUS,
+or Lenovo Vantage or Fn + Q on Lenovo. Acer, MSI, HP, Dell, Razer, Gigabyte
+and Other use Windows power plans and power mode. Each profile remembers
+your detection source, learned matches and middle-mode color. Wallpaper
+assignments stay the same when you switch profiles.
 
 ADD YOUR OWN LIVE WALLPAPER
 1. Open Wallpapers > Add wallpaper. Select one or more files.
 2. Select an item to preview it. Set the brightness, and for videos,
    playback speed (25% to 300%) and fit. Videos loop with audio muted.
-3. Click Use for all modes, or pick different wallpapers from the Silent,
-   Performance and Turbo menus. Changes save automatically.
+3. Click Use for all modes, or pick different wallpapers for each
+   power mode. Changes save automatically.
 4. To give an imported wallpaper the original power-color effect, turn on
-   Grayscale in Silent, red in Turbo. Otherwise it keeps its own colors.
+   the grayscale and red switch. Otherwise it keeps its own colors.
 5. To restore the original scene, select Minazuki and Use for all modes.
 
 COSMO MEDIA PLAYER PRO v1.02
@@ -74,10 +83,17 @@ Remove deletes only the selected local copy. If its wallpaper was assigned
 to a mode, that mode goes back to the built-in animation.
 
 BUILT-IN MINAZUKI
-Silent fades to black and white. Turbo starts the red animation.
-Performance uses black and white by default. Under Power sync, you can
-choose red or keep the previous color for Performance. The app only reads
-power settings. It never switches your laptop's mode.
+The lowest mode fades to black and white. The highest starts the red
+animation. For instance, ASUS Performance is the middle mode while Lenovo
+Performance is the highest. Under Power sync, choose monochrome, red or
+keep the last color for the middle mode. Minazuki only reads power settings.
+
+REDUCE MEMORY USE
+Close settings to release the preview while the wallpaper runs in the tray.
+The built-in desktop uses Direct3D 11 when available. Check the active
+renderer under Power sync > Desktop compatibility. Leave Use WebView2
+for built-in wallpaper off for lowest memory use. Imports and the fallback
+renderer use WebView2. Memory usage depends on the wallpaper and driver.
 
 EDIT
 Open Minazuki from the tray, the desktop shortcut or the Start menu.
@@ -85,8 +101,8 @@ Appearance changes take effect immediately and save automatically.
 Animation speed controls motion. Transition speed controls the change of
 color. At 100%, red opens in 3.5 seconds and fades out in 2.5 seconds.
 At 200%, each transition takes half as long. Double-click a slider to reset.
-Original color accents brings back the subtle tint and red blade in Silent.
-The Live, Silent and Turbo buttons affect only the preview. The desktop
+Original color accents brings back the subtle tint and red blade in the low mode.
+The buttons under the preview affect only the preview. The desktop
 always follows your detected mode. Limit FPS to 30 to reduce graphics use.
 
 CLOSE OR REMOVE
@@ -99,22 +115,19 @@ Wallpaper. Uninstall removes shortcuts, startup entry, preferences and
 imported copies. Your original files remain untouched.
 
 IF THE MODE DOES NOT CHANGE
-Open Power sync. Check Power plan, ASUS firmware and Windows power mode.
-If a reading changes but the detected mode is wrong, select Automatic.
-Switch to Silent, wait for the readings to settle and select Learn Silent.
-Switch to Turbo, wait again and select Learn Turbo. Clear matches undoes this.
-You can also choose an individual detection source. Some ASUS models restrict
-firmware access. Missing firmware data is fine if the power plan changes.
-If all three readings stay identical, the app cannot tell those modes apart.
+Open Power sync. Check Power plan, firmware (if available) and Windows
+power mode. If a reading changes but the detected mode is wrong, select
+Automatic. Switch to the lowest mode, wait for the readings to settle and
+choose its Learn button. Repeat for the highest mode. Clear matches undoes
+this. If all readings stay identical, choose a Manual mode under Detection.
 If no mode is readable, the app keeps the last color, starting in monochrome.
 
 IF THE WALLPAPER IS BLANK
 Close any other live wallpaper app. Use the tray menu to restart the wallpaper.
 If the preview moves but the desktop stays blank, open Power sync > Desktop
-compatibility and switch on the alternate desktop layer. This app uses the
-Windows Explorer desktop, which can change between Windows releases.
-This Rust version requires a WebGL 2 capable graphics driver and
-Microsoft Edge WebView2 Runtime. For a missing runtime, use Microsoft's
+compatibility and try Use WebView2 for built-in wallpaper. If needed,
+try the alternate desktop layer. The built-in preview and fallback need
+WebGL 2. Settings and imports need Microsoft Edge WebView2 Runtime. For a missing runtime, use Microsoft's
 Evergreen installer at https://developer.microsoft.com/microsoft-edge/webview2/
 App log and preferences are in %LOCALAPPDATA%\Minazuki.
 

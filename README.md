@@ -1,21 +1,46 @@
-# Minazuki v2.0.0
+# Minazuki v2.1.0
 
-Minazuki is a Windows 11 x64 live wallpaper app. Assign a wallpaper to each ASUS power mode or use one across Silent, Performance and Turbo. It reads your current mode without changing your power plan or fan settings.
-
-The Windows host is written in Rust. It uses native Win32 windows, Windows media sessions and WASAPI loopback. The existing settings page and wallpaper renderer still run in WebView2.
+Minazuki matches your live wallpaper to your laptop's power mode on Windows 11 x64. Give each mode a different wallpaper or use one scene that changes color. Minazuki reads your power settings without changing power plans, fan speeds or performance limits.
 
 ## Install or upgrade
 
-1. Download [Minazuki-Setup.exe](https://github.com/sethun-r/Minazuki/releases/download/v2.0.0/Minazuki-Setup.exe) or run the installer in the Windows package. The installer is unsigned.
-2. Install v2.0.0 directly over the previous version to keep your settings and wallpaper library. If v1.1 shows only a tray icon, the installer can close that copy. Uninstalling first removes imported copies.
-3. Open **Wallpapers → Add wallpaper**. Select an import, then choose **Use for all modes** or assign it to individual modes.
-4. Close settings to leave the wallpaper running. The tray menu includes pause, restart and exit.
+1. Download [Minazuki-Setup.exe](https://github.com/sethun-r/Minazuki/releases/download/v2.1.0/Minazuki-Setup.exe) or run the installer in the Windows package. The installer is unsigned.
+2. Install v2.1.0 directly over the previous version to keep your settings and wallpaper library. If v1.1 shows only a tray icon, the installer can close that copy. Uninstalling first removes imported copies.
+3. In **Power sync → Laptop brand**, check the suggested brand or select your own. Start with **Detection → Automatic**.
+4. Open **Wallpapers → Add wallpaper**. Select an import, then choose **Use for all modes** or assign it to individual modes.
+5. Close settings to leave the wallpaper running. The tray menu includes pause, restart and exit.
 
-Requires [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) and a WebGL 2 capable driver for the built-in scene. The wallpaper uses the primary display.
+The wallpaper uses the primary display. Settings and imports require [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). The built-in preview and compatibility renderer need WebGL 2.
+
+## Laptop profiles and color changes
+
+Minazuki suggests a brand from Windows when you first open it. Changing the profile updates the mode names, detection options and wallpaper menus immediately. Each profile remembers its detection source, learned matches and middle-mode color. Wallpaper assignments and appearance controls are shared.
+
+| Profile | Monochrome | Configurable | Red |
+| --- | --- | --- | --- |
+| ASUS ROG / TUF | Silent | Performance | Turbo |
+| Lenovo Legion / LOQ | Quiet | Balance | Performance |
+| Acer Predator / Nitro | Quiet | Balanced | Turbo |
+| MSI | Silent | Balanced | Extreme Performance |
+| HP OMEN / Victus | Eco | Balanced | Performance |
+| Dell Alienware / G | Quiet | Balanced | Performance |
+| Razer Blade | Silent | Balanced | Boost |
+| Gigabyte AORUS | Quiet | Normal | Performance |
+| Other | Efficiency | Balanced | Best performance |
+
+On compatible Lenovo and ASUS laptops, **Automatic** checks firmware as well as Windows power settings. Try Fn + Q on Lenovo or Fn + F5 on ASUS and watch **Detected mode**. The other profiles use Windows power plans and power mode. The profile labels represent the three wallpaper slots. Your laptop may use different names or offer additional modes.
+
+If the readings change but the wrong color appears, use **Learn your modes**. Save one match at each end of the range. If Windows reports the same readings for both, choose a **Manual** mode under **Detection**. For imports, enable the grayscale and red option on the selected wallpaper to apply the effect.
+
+## Reducing memory use
+
+The Rust host renders the built-in scene with Direct3D 11 on supported drivers. **Close the settings window** to release the WebView2 preview while the wallpaper continues in the tray. Under **Power sync → Desktop compatibility**, check which renderer is active. Leave **Use WebView2 for built-in wallpaper** off for lower memory use. If Direct3D fails, the app falls back to WebView2 automatically. The switch also lets you force WebView2 if the desktop looks blank.
+
+Web, image and video imports still use WebView2. They can start without loading the built-in scene's graphics resources. To reduce graphics work, lower **Appearance → Frame limit** or enable **Pause during full-screen apps**.
 
 ## Cosmo Media Player Pro v1.02
 
-1. Open Minazuki v2.0.0. The original v1 installer displayed 1.2.0 internally and can also be upgraded in place.
+1. Open Minazuki v2.1.0.
 2. Choose **Wallpapers → Add wallpaper**, select the original [Cosmo Media Player Pro v1.02 ZIP](https://www.desktophut.com/cosmo-media-player-pro-v102-live-wallpaper-0ezf) and select **Use for all modes**. The wallpaper is a separate download. Existing unmodified imports are recognized when Minazuki starts.
 3. Play music in an app that appears in Windows media controls. **Windows media** is on by default for this package. The wallpaper shows song details, album art and playback progress when the player provides them. The equalizer reacts to audio on the default Windows playback device. Use your music app to control playback.
 4. Click the gear in the wallpaper to customize its appearance. The preview and desktop share these settings. Keep **Mouse interaction** on to use the gear.

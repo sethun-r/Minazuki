@@ -33,7 +33,10 @@ function previewError(text){
  el.hidden=!text;el.textContent=text;el.style.zIndex='3';
 }
 function builtin(pause,instant=false){
- if(original)original.configure({...latest,paused:pause||latest.paused,instant:instant||latest.instant});
+ if(!original)return;
+ const msg={...latest,paused:pause||latest.paused,instant:instant||latest.instant};
+ if(pause)original.suspend(msg);
+ else original.configure(msg);
 }
 function discard(layer){
  if(!layer)return;

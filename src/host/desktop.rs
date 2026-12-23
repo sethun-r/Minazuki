@@ -32,6 +32,20 @@ unsafe fn child(parent: HWND, class: *const u16) -> HWND {
     FindWindowExW(parent, null_mut(), class, null())
 }
 impl Desktop {
+    // Keep renderer tests entirely inside their own window, away from Explorer.
+    #[cfg(test)]
+    pub fn test_child(parent: HWND, window: Window) -> Self {
+        Self {
+            window,
+            parent,
+            shell: parent,
+            icons: null_mut(),
+            bounds: [0; 4],
+            route: Route::default(),
+            target: String::new(),
+            last: None,
+        }
+    }
     pub fn attach(worker: bool) -> Option<Self> {
         unsafe {
             let root = FindWindowW(w!("Progman"), null());

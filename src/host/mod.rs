@@ -1,8 +1,7 @@
-mod native;
-use minazuki::brand::{Brand, PROFILES};
 mod desktop;
 mod lyrics;
 mod media;
+mod native;
 mod platform;
 mod power;
 mod stream;
@@ -10,6 +9,7 @@ mod web;
 use anyhow::{Context, Result};
 use desktop::Desktop;
 use minazuki::{
+    brand::{Brand, PROFILES},
     catalog::{Paper, Store},
     model::{Mode, Options, Reading},
 };
@@ -310,35 +310,42 @@ impl App {
         log(&msg);
         self.notice = msg
     }
+    // Don't rebuild the settings JSON and wallpaper catalog on every idle
+    // timer message. Changes from controls and window events also refresh.
     fn tick(&mut self, instance: &Instance) -> bool {
-        if instance.stop() {
-            return false;
-        }
-        if instance.show() {
-            self.open()
-        }
         let now = Instant::now();
+        let mut changed = self.imports.is_some() || (self.wall.is_none() && now >= self.retry);
+        if instance.show() {
+            self.open();
+            changed = true
+        }
         if self.save_at.is_some_and(|time| now >= time) {
-            self.save()
+            self.save();
+            changed = true
         }
         self.import_updates();
         if now >= self.poll_at {
             self.poll_at = now + Duration::from_millis(500);
+            let previous = self.reading.clone();
+            let full = self.options.pause_full && desktop::fullscreen();
             self.power.read(&mut self.reading);
-            self.full = self.options.pause_full && desktop::fullscreen();
+            changed |= previous != self.reading || full != self.full;
+            self.full = full;
             if self.wall.as_mut().is_some_and(|(s, d)| {
                 !d.place() || matches!(s,Surface::Native(scene) if scene.resized())
             }) {
-                self.restart()
+                self.restart();
+                changed = true
             }
             if self.wall.is_some()
                 && self.state == "Connecting"
                 && self.attached.elapsed().as_secs() > 25
             {
-                self.fault("Wallpaper did not start. Try compatibility mode in Power sync.".into())
+                self.fault("Wallpaper did not start. Try compatibility mode in Power sync.".into());
+                changed = true
             }
         }
-        true
+        changed
     }
     fn import(&mut self) -> Result<()> {
         let Some((_, w)) = &self.ui else {
@@ -850,9 +857,11 @@ impl App {
                         self.restart()
                     }
                     Event::Tick(1) => {
-                        if !self.tick(instance) {
+                        if instance.stop() {
                             break 'messages;
                         }
+                        dirty |= self.tick(instance);
+                        continue;
                     }
                     Event::Tick(2) => {
                         if let Some((_, d)) = &mut self.wall {

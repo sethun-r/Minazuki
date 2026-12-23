@@ -48,8 +48,20 @@ with sync_playwright() as pw:
         page.evaluate("data=>emit(data)",dict(type='scene',red=red,neutral=True,settings={},paused=paused,paper=p))
     def loaded(p):
         check(page,"id=>events.some(e=>e.type==='mediaReady'&&e.key===id)",arg=p['id'],timeout=6500)
+    page.evaluate("""()=>{const get=HTMLCanvasElement.prototype.getContext;
+        window.builtInContexts=0;
+        HTMLCanvasElement.prototype.getContext=function(k,...args){
+            if(k==='webgl2')builtInContexts++;
+            return get.call(this,k,...args);
+        };
+    }""")
+    send(gif);loaded(gif);page.wait_for_timeout(550)
+    assert page.evaluate("builtInContexts===0 && document.querySelector('canvas').style.visibility==='hidden'")
+    page.evaluate("window.events.length=0")
     send(None)
     check(page,"events.some(e=>e.type==='painted')")
+    assert page.evaluate("builtInContexts===1")
+    print("An imported wallpaper starts with no built-in WebGL allocations.",flush=True)
     h264=page.evaluate('''document.createElement('video').canPlayType('video/mp4; codecs="avc1.42E01E"')''')
     print('H.264 available:',repr(h264),flush=True)
     if h264:

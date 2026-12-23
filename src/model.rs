@@ -240,7 +240,7 @@ impl Mode {
         }
     }
 }
-#[derive(Default, Clone, Debug)]
+#[derive(Default, Clone, Debug, PartialEq, Eq)]
 pub struct Reading {
     pub plan: String,
     pub plan_id: String,

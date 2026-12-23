@@ -10,6 +10,12 @@ with sync_playwright() as pw:
     page.on('console',lambda e:errors.append(e.text) if e.type=='error' else None)
     page.add_init_script('''window.chrome=window.chrome||{};
     window.model={type:'status',options:{sliders:{speed:100,transition:100,motion:100,density:100,size:6,blood:100,fog:100,glow:100,light:100,particles:100,fps:60},neutral:true,pauseFull:true,preferWorker:false,source:'auto',performance:'mono',silentKey:'',turboKey:''},mode:'Silent',red:false,style:'Monochrome',paused:false,full:false,startup:true,source:'Power plan',status:'Running',notice:'',saveState:'Saved',plan:'Silent',firmware:'Silent',overlay:'Best power efficiency',layout:'Raised desktop',canLearn:true};
+    model.options.brand='asus';
+    model.profiles=[
+      {id:'asus',label:'ASUS · ROG / TUF',tool:'Armoury Crate or Fn + F5',modes:['Silent','Performance','Turbo'],firmware:'ASUS firmware'},
+      {id:'lenovo',label:'Lenovo · Legion / LOQ',tool:'Lenovo Vantage or Fn + Q',modes:['Quiet','Balance','Performance'],firmware:'Lenovo firmware'},
+      {id:'msi',label:'MSI',tool:'MSI Center',modes:['Silent','Balanced','Extreme Performance'],firmware:null}
+    ];
     window.received=[];
     window.chrome.webview={postMessage:m=>{received.push(m);if(m.type==='ready')setTimeout(()=>publish(),0);},addEventListener:(k,fn)=>window.publish=()=>fn({data:structuredClone(model)})};''')
     page.goto((root/'ui/index.html').as_uri())
@@ -38,6 +44,25 @@ with sync_playwright() as pw:
     assert page.evaluate('received.at(-1).key')=='turbo'
     page.select_option('#sourceSelect','plan')
     assert page.evaluate('received.at(-1).value')=='plan'
+    page.select_option('#brand','lenovo')
+    assert page.evaluate('received.at(-1)')==dict(type='select',key='brand',value='lenovo')
+    page.evaluate("model.options.brand='lenovo';Object.assign(model,{plan:'Balanced',firmware:'Performance',source:'Lenovo firmware'});publish()")
+    assert page.inner_text('#mode')=='Performance'
+    assert page.inner_text('#normal')=='Quiet'
+    assert page.inner_text('#sourceSelect option[value=firmware]')=='Lenovo firmware'
+    assert page.inner_text('#learnTurbo')=='Learn Performance'
+    assert page.get_attribute('#performancePaper','aria-label')=='Balance wallpaper'
+    snapshot('lenovo')
+    page.select_option('#brand','msi')
+    page.evaluate("model.options.brand='msi';model.source='Windows power mode';publish()")
+    assert page.locator('#sourceSelect option[value=firmware]').count()==0
+    assert page.is_hidden('#firmware')
+    assert page.inner_text('#mode')=='Extreme Performance'
+    page.select_option('#sourceSelect','high')
+    assert page.evaluate('received.at(-1)')==dict(type='select',key='source',value='high')
+    page.click('#sync summary')
+    page.click('#webRenderer')
+    assert page.evaluate('received.at(-1)')==dict(type='toggle',key='webRenderer',value='true')
     page.click('#startup')
     assert page.evaluate('received.at(-1).key')=='startup'
     page.click('#pause')

@@ -1,11 +1,7 @@
 //! A real layered child HWND in place of Explorer. Each backend gets a
 //! fresh process so the test can measure the whole tree with settings closed.
 use super::*;
-use crate::host::{
-    platform::{Tray, Window},
-    web,
-};
-use minazuki::catalog::Store;
+use crate::host::{platform::Window, web, App, Desktop, Surface};
 use std::{
     env, fs,
     path::{Path, PathBuf},
@@ -26,7 +22,7 @@ fn renderer_memory() -> Result<()> {
 }
 
 fn exercise(root: &Path) -> Result<()> {
-    let _tray = Tray::new()?;
+    let mut app = App::new(root.to_path_buf())?;
     let parent = Window::create(
         null_mut(),
         WS_POPUP | WS_CLIPCHILDREN,
@@ -60,36 +56,85 @@ fn exercise(root: &Path) -> Result<()> {
         }
     }
     assert_eq!(size(child.0)?, [1920, 1080]);
-    let mut o = Options::default();
-    if env::var("MINAZUKI_BACKEND").as_deref() == Ok("web") {
-        let store = Store::new(root.join("papers"))?;
-        let env = web::environment(&root.join("profile"))?;
-        let mut page = web::Page::open(&env, child.0, false, &store)?;
-        let mut painted = false;
-        return sample(|| {
+    // Exercise normal launch with a real preview, then let the application's
+    // close path release the settings controller and any idle environment.
+    let use_web = env::var("MINAZUKI_BACKEND").as_deref() == Ok("web");
+    app.options.source = "low".into();
+    app.options.web_renderer = use_web;
+    app.env = Some(web::environment(&root.join("profile"))?);
+    let env = app.env.as_ref().unwrap();
+    let settings = Window::settings()?;
+    let page = web::Page::open(env, settings.0, true, &app.store)?;
+    app.ui = Some((page, settings));
+    let surface = if use_web {
+        Surface::Web(web::Page::open(env, child.0, false, &app.store)?)
+    } else {
+        // WARP keeps the graphics test reproducible on runners without a GPU.
+        app.state = "Running";
+        Surface::Native(Box::new(Native::on_driver(
+            child.0,
+            &app.options,
+            false,
+            false,
+            D3D_DRIVER_TYPE_WARP,
+        )?))
+    };
+    app.wall = Some((surface, Desktop::test_child(parent.0, child)));
+    app.retry = Instant::now() + Duration::from_secs(120);
+    let mut preview_ready = None;
+    let mut refresh = Instant::now();
+    sample(|| {
+        if let Some((page, _)) = &mut app.ui {
             while let Ok(c) = page.rx.try_recv() {
-                println!("WEBVIEW {} {}", c.kind, c.message);
                 match c.kind.as_str() {
                     "ready" => {
                         page.loaded();
-                        page.update(serde_json::json!({"type":"scene","paper":null,"settings":o.sliders,"neutral":true,"red":false,"paused":false}).to_string());
+                        preview_ready = Some(Instant::now())
                     }
-                    "painted" => painted = true,
-                    "hostError" | "error" => anyhow::bail!("Renderer unavailable. {}", c.message),
+                    "hostError" => anyhow::bail!("Preview error. {}", c.message),
                     _ => (),
                 }
             }
-            Ok(painted)
-        });
-    }
-    // WARP keeps the graphics test reproducible on runners without a GPU.
-    let mut scene = Native::on_driver(child.0, &o, false, false, D3D_DRIVER_TYPE_WARP)?;
-    sample(|| {
-        if scene.deadline().is_some_and(|t| t <= Instant::now()) {
-            scene.paint()?;
         }
-        Ok(true)
+        while let Some(c) = app
+            .wall
+            .as_ref()
+            .and_then(|v| v.0.page())
+            .and_then(|p| p.rx.try_recv().ok())
+        {
+            ensure!(
+                !matches!(c.kind.as_str(), "hostError" | "error"),
+                "Renderer error. {}",
+                c.message
+            );
+            app.wall_command(c)
+        }
+        if let Some((Surface::Native(scene), _)) = &mut app.wall {
+            if scene.deadline().is_some_and(|t| t <= Instant::now()) {
+                scene.paint()?;
+            }
+        }
+        if Instant::now() >= refresh {
+            app.refresh();
+            refresh = Instant::now() + Duration::from_millis(100);
+        }
+        if app.ui.is_some()
+            && preview_ready.is_some_and(|t| t.elapsed() > Duration::from_millis(1500))
+            && app.state == "Running"
+        {
+            app.close();
+            assert_eq!(app.env.is_some(), use_web);
+            println!("Closed the settings preview before sampling.");
+        }
+        Ok(app.ui.is_none() && app.state == "Running")
     })?;
+    if use_web {
+        return Ok(());
+    }
+    let Some((Surface::Native(mut scene), _desktop)) = app.wall.take() else {
+        anyhow::bail!("Lost native surface");
+    };
+    let mut o = app.options.clone();
     // Readback allocates a staging buffer, so do it after the sample.
     assert_eq!(pixels(&mut scene)?.0, 0);
     scene.configure(&o, true, false)?;

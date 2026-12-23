@@ -1,5 +1,5 @@
 // Vector luminance and coverage plate. Only sampled at glyph positions.
-function figure(){
+function figure(side=1600){
 let body='',half=''
 function ink(c,d,w=4,edge='090909'){body+='<path fill="#'+c+'" stroke="#'+edge+'" stroke-width="'+w+'" d="'+d+'"/>'}
 function pair(){body+='<g transform="translate(800 0) scale(-1 1)">'+body.slice(half.length)+'</g>';half=body}
@@ -42,5 +42,5 @@ body+='<g transform="'+(i?'translate(800 0) scale(-1 1)':'')+'">'
 ink('cccccc',i?'M144 91L105 94 65 112 93 112 64 130 90 122 78 139 109 121 126 119 144 111Z':'M142 88L118 84 89 87 83 109 95 119 119 118 133 105 145 106Z',3)
 if(!i)ink('555555','M97 90L94 116 100 115Z M110 90L106 116 112 115Z M121 90L116 112 122 113Z',1)
 body+='</g>'}
-return '<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1600" viewBox="0 0 800 800" stroke-linejoin="round">'+body+'</svg>'
+return '<svg xmlns="http://www.w3.org/2000/svg" width="'+side+'" height="'+side+'" viewBox="0 0 800 800" stroke-linejoin="round">'+body+'</svg>'
 }
