@@ -10,23 +10,23 @@ ManifestDPIAware True
 SetCompressor /SOLID lzma
 ShowInstDetails nevershow
 ShowUninstDetails nevershow
-BrandingText "Minazuki  2.0.0"
-VIProductVersion "2.0.0.0"
+BrandingText "Minazuki  2.1.0"
+VIProductVersion "2.1.0.0"
 VIAddVersionKey "ProductName" "Minazuki"
 VIAddVersionKey "FileDescription" "Minazuki Live Wallpaper Setup"
-VIAddVersionKey "FileVersion" "2.0.0"
-VIAddVersionKey "ProductVersion" "2.0.0"
+VIAddVersionKey "FileVersion" "2.1.0"
+VIAddVersionKey "ProductVersion" "2.1.0"
 VIAddVersionKey "LegalCopyright" "Minazuki | Personal wallpaper"
 !define MUI_ICON "app\Minazuki.ico"
 !define MUI_UNICON "app\Minazuki.ico"
 !define MUI_ABORTWARNING
 !define MUI_WELCOMEPAGE_TITLE "Install Minazuki"
-!define MUI_WELCOMEPAGE_TEXT "Use your ASUS power mode to change your animated desktop.$\r$\n$\r$\nImport your own videos, animated images or local web wallpapers. Assign a wallpaper to each mode, or keep the original Minazuki animation.$\r$\n$\r$\nSetup adds a desktop shortcut and a Start menu entry for your Windows account. On your first install, Minazuki starts automatically when you sign in. You can change this in settings."
+!define MUI_WELCOMEPAGE_TEXT "Use your laptop power mode to change your animated desktop.$\r$\n$\r$\nImport your own videos, animated images or local web wallpapers. Assign a wallpaper to each mode, or keep the original Minazuki animation.$\r$\n$\r$\nSetup adds a desktop shortcut and a Start menu entry for your Windows account. On your first install, Minazuki starts automatically when you sign in. You can change this in settings."
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_RUN "$INSTDIR\Minazuki.exe"
 !define MUI_FINISHPAGE_RUN_TEXT "Open Minazuki"
-!define MUI_FINISHPAGE_TEXT "Choose Add wallpaper to import your own files. Use Fn + F5 or Armoury Crate to switch modes. Close settings to keep the wallpaper running.$\r$\n$\r$\nReopen settings from the system tray or desktop shortcut."
+!define MUI_FINISHPAGE_TEXT "Choose Add wallpaper to import your own files. Choose your laptop brand under Power sync. Close settings to keep the wallpaper running.$\r$\n$\r$\nReopen settings from the system tray or desktop shortcut."
 !insertmacro MUI_PAGE_FINISH
 !define MUI_UNCONFIRMPAGE_TEXT_TOP "Uninstall Minazuki and remove its settings and imported wallpaper copies? Your original files will stay in their original folders."
 !insertmacro MUI_UNPAGE_CONFIRM
@@ -88,7 +88,7 @@ Section "Install"
     WriteRegStr HKCU "${RUNKEY}" "Minazuki" '"$INSTDIR\Minazuki.exe" --startup'
  ${EndIf}
  WriteRegStr HKCU "${REGAPP}" "DisplayName" "Minazuki Live Wallpaper"
- WriteRegStr HKCU "${REGAPP}" "DisplayVersion" "2.0.0"
+ WriteRegStr HKCU "${REGAPP}" "DisplayVersion" "2.1.0"
  WriteRegStr HKCU "${REGAPP}" "DisplayIcon" "$INSTDIR\Minazuki.exe"
  WriteRegStr HKCU "${REGAPP}" "InstallLocation" "$INSTDIR"
  WriteRegStr HKCU "${REGAPP}" "UninstallString" '"$INSTDIR\Uninstall.exe"'

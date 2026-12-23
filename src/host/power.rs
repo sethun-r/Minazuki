@@ -1,4 +1,5 @@
 //! Read-only power providers. A stalled WMI query never blocks the window.
+use minazuki::brand::Brand;
 use minazuki::model::{Mode, Reading};
 use std::{
     ptr::{null, null_mut},
@@ -63,7 +64,15 @@ pub fn poll(r: &mut Reading) {
         r.overlay = overlay().unwrap_or_default();
     }
 }
-unsafe fn asus() -> windows::core::Result<Mode> {
+pub fn manufacturer() -> Brand {
+    use winreg::{enums::HKEY_LOCAL_MACHINE, RegKey};
+    let value = RegKey::predef(HKEY_LOCAL_MACHINE)
+        .open_subkey(r"HARDWARE\DESCRIPTION\System\BIOS")
+        .and_then(|k| k.get_value::<String, _>("SystemManufacturer"))
+        .unwrap_or_default();
+    Brand::identify(&value)
+}
+unsafe fn connect() -> windows::core::Result<IWbemServices> {
     let loc: IWbemLocator = CoCreateInstance(&WbemLocator, None, CLSCTX_INPROC_SERVER)?;
     let empty = BSTR::new();
     let services = loc.ConnectServer(
@@ -85,10 +94,17 @@ unsafe fn asus() -> windows::core::Result<Mode> {
         None,
         EOAC_NONE,
     )?;
-    let class = BSTR::from("AsusAtkWmi_WMNB");
+    Ok(services)
+}
+unsafe fn query(services: &IWbemServices, brand: Brand) -> windows::core::Result<(Mode, String)> {
+    let class = BSTR::from(match brand {
+        Brand::Asus => "AsusAtkWmi_WMNB",
+        Brand::Lenovo => "LENOVO_GAMEZONE_DATA",
+        _ => return Ok((Mode::Unknown, "Unavailable".into())),
+    });
     let iter = services.ExecQuery(
         &BSTR::from("WQL"),
-        &BSTR::from("SELECT * FROM AsusAtkWmi_WMNB"),
+        &BSTR::from(format!("SELECT * FROM {class}").as_str()),
         WBEM_FLAG_FORWARD_ONLY | WBEM_FLAG_RETURN_IMMEDIATELY,
         None,
     )?;
@@ -96,10 +112,38 @@ unsafe fn asus() -> windows::core::Result<Mode> {
     let mut row = [None];
     iter.Next(2000, &mut row, &mut n).ok()?;
     let Some(device) = row[0].take() else {
-        return Ok(Mode::Unknown);
+        return Ok((Mode::Unknown, "Unavailable".into()));
     };
     let mut path = VARIANT::default();
     device.Get(w!("__PATH"), 0, &mut path, None, None)?;
+    if brand == Brand::Lenovo {
+        // Legion / LOQ firmware exposes the operation mode as the Data out parameter.
+        let mut output = None;
+        services.ExecMethod(
+            &BSTR::try_from(&path)?,
+            &BSTR::from("GetSmartFanMode"),
+            WBEM_FLAG_RETURN_WBEM_COMPLETE,
+            None,
+            None,
+            Some(&mut output),
+            None,
+        )?;
+        let Some(output) = output else {
+            return Ok((Mode::Unknown, "Unavailable".into()));
+        };
+        let mut data = VARIANT::default();
+        output.Get(w!("Data"), 0, &mut data, None, None)?;
+        let value = u32::try_from(&data)?;
+        let mode = Mode::from_lenovo(value);
+        let label = if value == 255 {
+            "Custom"
+        } else if mode == Mode::Unknown {
+            "Unavailable"
+        } else {
+            brand.title(mode)
+        };
+        return Ok((mode, label.into()));
+    }
     let mut cls = None;
     services.GetObject(
         &class,
@@ -109,12 +153,12 @@ unsafe fn asus() -> windows::core::Result<Mode> {
         None,
     )?;
     let Some(cls) = cls else {
-        return Ok(Mode::Unknown);
+        return Ok((Mode::Unknown, "Unavailable".into()));
     };
     let mut template = None;
     cls.GetMethod(w!("DSTS"), 0, &mut template, null_mut())?;
     let Some(template) = template else {
-        return Ok(Mode::Unknown);
+        return Ok((Mode::Unknown, "Unavailable".into()));
     };
     let input = template.SpawnInstance(0)?;
     input.Put(w!("Device_ID"), 0, &VARIANT::from(0x00120075i32), 0)?;
@@ -129,56 +173,105 @@ unsafe fn asus() -> windows::core::Result<Mode> {
         None,
     )?;
     let Some(output) = output else {
-        return Ok(Mode::Unknown);
+        return Ok((Mode::Unknown, "Unavailable".into()));
     };
     let mut status = VARIANT::default();
     output.Get(w!("device_status"), 0, &mut status, None, None)?;
-    Ok(Mode::from_asus(u32::try_from(&status)?))
+    let mode = Mode::from_asus(u32::try_from(&status)?);
+    Ok((
+        mode,
+        if mode == Mode::Unknown {
+            "Unavailable"
+        } else {
+            brand.title(mode)
+        }
+        .into(),
+    ))
 }
+
 pub struct Provider {
-    rx: Receiver<(Mode, String)>,
+    rx: Option<Receiver<(Mode, String)>>,
+    // Dropping this handle wakes a sleeping reader when the user changes brands.
+    _lifetime: Option<mpsc::Sender<()>>,
     updated: Instant,
 }
 impl Provider {
-    pub fn start() -> Self {
+    pub fn start(brand: Brand) -> Self {
+        if brand.profile().firmware.is_none() {
+            return Self {
+                rx: None,
+                _lifetime: None,
+                updated: Instant::now(),
+            };
+        }
         let (tx, rx) = mpsc::sync_channel(1);
+        let (lifetime, stop) = mpsc::channel();
         std::thread::spawn(move || unsafe {
             if CoInitializeEx(None, COINIT_MULTITHREADED).is_err() {
                 return;
             }
+            let mut services = None;
             loop {
-                let (mode, text) = match asus() {
-                    Ok(m) if m != Mode::Unknown => (m, format!("{m:?}")),
-                    Err(e) if matches!(e.code().0 as u32, 0x80070005 | 0x80041003) => {
-                        (Mode::Unknown, "Access restricted".into())
+                let result = (|| {
+                    if services.is_none() {
+                        services = Some(connect()?)
                     }
-                    _ => (Mode::Unknown, "Unavailable".into()),
+                    query(services.as_ref().unwrap(), brand)
+                })();
+                let (mode, label) = match result {
+                    Ok(info) => info,
+                    Err(err) => {
+                        services = None;
+                        let label = if matches!(err.code().0 as u32, 0x80070005 | 0x80041003) {
+                            "Access restricted"
+                        } else {
+                            "Unavailable"
+                        };
+                        (Mode::Unknown, label.into())
+                    }
                 };
-                if tx.send((mode, text)).is_err() {
-                    break;
-                }
-                std::thread::sleep(Duration::from_millis(if mode == Mode::Unknown {
+                let delay = if mode == Mode::Unknown && label != "Custom" {
                     30000
                 } else {
                     800
-                }));
+                };
+                if tx.send((mode, label)).is_err() {
+                    break;
+                }
+                if !matches!(
+                    stop.recv_timeout(Duration::from_millis(delay)),
+                    Err(mpsc::RecvTimeoutError::Timeout)
+                ) {
+                    break;
+                }
             }
+            drop(services);
             CoUninitialize();
         });
         Self {
-            rx,
+            rx: Some(rx),
+            _lifetime: Some(lifetime),
             updated: Instant::now(),
         }
     }
     pub fn read(&mut self, r: &mut Reading) {
         poll(r);
-        if let Ok((mode, label)) = self.rx.try_recv() {
+        let Some(rx) = &self.rx else {
+            r.firmware_mode = Mode::Unknown;
+            r.firmware.clear();
+            return;
+        };
+        if let Ok((mode, label)) = rx.try_recv() {
             self.updated = Instant::now();
-            r.asus = mode;
+            r.firmware_mode = mode;
             r.firmware = label
         }
-        if self.updated.elapsed() > Duration::from_secs(6) && r.asus != Mode::Unknown {
-            r.asus = Mode::Unknown;
+        if self.updated.elapsed() > Duration::from_secs(6)
+            && (r.firmware_mode != Mode::Unknown
+                || r.firmware == "Checking"
+                || r.firmware == "Custom")
+        {
+            r.firmware_mode = Mode::Unknown;
             r.firmware = "Timed out".into()
         }
     }

@@ -4,3 +4,4 @@
 *.ico binary
 *.exe binary
 dependencies/*.txt -whitespace
+*.rg.z binary

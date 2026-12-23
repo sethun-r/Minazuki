@@ -1,3 +1,4 @@
+use minazuki::brand::{Brand, PROFILES};
 mod desktop;
 mod lyrics;
 mod media;
@@ -104,12 +105,17 @@ impl App {
         let path = root.join("settings.json");
         let store = Store::new(root.join("Wallpapers"))?;
         let mut notice = String::new();
-        let options = Options::load(&path, &store).unwrap_or_else(|e| {
+        let maker = power::manufacturer();
+        let options = Options::load_for(&path, &store, maker).unwrap_or_else(|e| {
             log(&format!("Could not read settings. {e}"));
             let _ = fs::copy(&path, root.join("settings.unreadable.json"));
             notice = "Could not read your settings. Using defaults.".into();
-            Options::default()
+            Options {
+                brand: maker,
+                ..Options::default()
+            }
         });
+        let power = power::Provider::start(options.brand);
         let now = Instant::now();
         Ok(Self {
             ui: None,
@@ -125,7 +131,7 @@ impl App {
             imports: None,
             import_number: 0,
             recent: String::new(),
-            power: power::Provider::start(),
+            power,
             reading: Reading {
                 firmware: "Checking".into(),
                 ..Default::default()
@@ -437,7 +443,23 @@ impl App {
                 }
                 _ => false,
             },
-            "select" if key == "source" && matches!(v, "auto" | "windows" | "asus" | "plan") => {
+            "select" if key == "brand" => {
+                let Some(brand) = Brand::parse(v) else { return };
+                if !o.select_brand(brand) {
+                    return;
+                }
+                self.power = power::Provider::start(brand);
+                self.reading = Reading {
+                    firmware: "Checking".into(),
+                    ..Default::default()
+                };
+                self.power.read(&mut self.reading);
+                self.last_mode = Mode::Silent;
+                self.red = false;
+                self.notice.clear();
+                true
+            }
+            "select" if key == "source" && o.brand.supports(v) => {
                 o.source = c.value;
                 true
             }
@@ -449,12 +471,14 @@ impl App {
                 self.power.read(&mut self.reading);
                 match self.reading.learn(o, key == "turbo") {
                     Ok(()) => {
-                        self.notice = if key == "turbo" {
-                            "Turbo match saved."
-                        } else {
-                            "Silent match saved."
-                        }
-                        .into();
+                        self.notice = format!(
+                            "{} match saved.",
+                            o.brand.title(if key == "turbo" {
+                                Mode::Turbo
+                            } else {
+                                Mode::Silent
+                            })
+                        );
                         true
                     }
                     Err(e) => {
@@ -558,11 +582,7 @@ impl App {
             },
             |p| &p.name,
         );
-        let label = if mode == Mode::Unknown {
-            "Unknown mode".into()
-        } else {
-            format!("{mode:?}")
-        };
+        let label = o.brand.title(mode);
         let status = if self.state != "Running" {
             self.state
         } else if self.paused {
@@ -595,7 +615,7 @@ impl App {
         let mut preview = None;
         if let Some((page, window)) = &mut self.ui {
             if page.ready {
-                page.update(json!({"type":"status","options":o,"importing":self.imports.is_some(),"importNumber":self.import_number,
+                page.update(json!({"type":"status","options":o,"profiles":PROFILES,"importing":self.imports.is_some(),"importNumber":self.import_number,
      "recent":self.recent,"activeId":active,"red":self.red,"paused":self.paused,"full":self.full,"startup":self.startup,
      "source":source,"notice":self.notice,"status":status,"saveState":self.save_state,"mode":mode,"style":style,
      "plan":self.reading.plan,"planId":self.reading.plan_id,"firmware":self.reading.firmware,"overlay":self.reading.windows_label(),

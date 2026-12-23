@@ -174,3 +174,13 @@ details .switchrow{margin-top:6px;color:#e2e2e6}
 @media(min-width:810px) and (max-height:680px){
  .picker{max-height:58px}
 }
+
+#brand{font-size:14px;height:34px;min-width:48%}
+#sync .brandLine{margin-bottom:8px}
+#sync .mapping .pair:nth-child(2){min-height:39px}
+#sync .mapping .pair:last-child{min-height:34px}
+.learn button{min-height:34px;height:auto;justify-content:center;padding:8px;line-height:1.25}
+.previewBar{flex-wrap:wrap;row-gap:6px}
+.segment{max-width:100%}
+.segment button{min-width:0;padding:5px 9px}
+@media(max-width:940px){.segment button{font-size:11px;padding:5px 7px}}

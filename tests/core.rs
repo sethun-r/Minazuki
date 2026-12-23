@@ -80,13 +80,13 @@ fn mode_selection_and_learning() {
     ] {
         assert_eq!(Mode::from_asus(raw), mode)
     }
-    r.asus = Mode::Silent;
+    r.firmware_mode = Mode::Silent;
     r.overlay = "ded574b5-45a0-4f42-8737-46345c09c238".into();
     assert_eq!(r.detect(&o).0, Mode::Silent);
     r.plan = "ASUS Turbo".into();
     assert_eq!(r.detect(&o).0, Mode::Turbo);
     r.plan = "Balanced".into();
-    r.asus = Mode::Unknown;
+    r.firmware_mode = Mode::Unknown;
     assert_eq!(r.detect(&o).0, Mode::Turbo);
     r.learn(&mut o, false).unwrap();
     assert_eq!(r.detect(&o).0, Mode::Silent);
@@ -246,4 +246,91 @@ fn media_clock_and_stereo_fft() {
         fft.push(0., 0.)
     }
     assert!(fft.read().iter().all(|n| *n == 0));
+}
+
+#[test]
+fn manufacturer_profiles_and_plan_names() {
+    use minazuki::brand::{Brand::*, PROFILES};
+    for (maker, brand, plan, mode) in [
+        (
+            "ASUSTeK COMPUTER INC.",
+            Asus,
+            "Performance",
+            Mode::Performance,
+        ),
+        ("LENOVO", Lenovo, "Legion Performance Mode", Mode::Turbo),
+        ("Acer", Acer, "Predator Default", Mode::Performance),
+        (
+            "Micro-Star International",
+            Msi,
+            "Super Battery",
+            Mode::Silent,
+        ),
+        ("HP", Hp, "OMEN Comfort", Mode::Silent),
+        ("Alienware", Dell, "G Mode", Mode::Turbo),
+        ("Razer", Razer, "Gaming", Mode::Turbo),
+        ("Gigabyte Technology", Gigabyte, "Meeting", Mode::Silent),
+        ("Unknown", Other, "High performance", Mode::Turbo),
+    ] {
+        assert_eq!(minazuki::brand::Brand::identify(maker), brand);
+        assert_eq!(
+            brand.plan(plan, "381b4222-f694-41f0-9685-ff5bb260df2e"),
+            mode
+        );
+    }
+    for p in PROFILES {
+        for (mode, label) in [Mode::Silent, Mode::Performance, Mode::Turbo]
+            .into_iter()
+            .zip(p.modes)
+        {
+            assert_eq!(p.id.plan(label, ""), mode, "{} {label}", p.label);
+        }
+    }
+}
+#[test]
+fn lenovo_priority_manual_and_saved_profiles() {
+    use minazuki::brand::Brand;
+    let t = Temp::new();
+    let path = t.file(
+        "options.json",
+        r#"{"source":"asus","turboKey":"old","performance":"hold"}"#,
+    );
+    let mut o = Options::load_for(&path, &t.1, Brand::Lenovo).unwrap();
+    assert_eq!(o.brand, Brand::Asus);
+    assert_eq!(o.source, "firmware");
+    assert!(o.select_brand(Brand::Lenovo));
+    assert!(o.turbo_key.is_empty());
+    assert_eq!(o.performance, "mono");
+    let mut r = Reading {
+        plan: "High performance".into(),
+        plan_id: "shared".into(),
+        ..Default::default()
+    };
+    for (code, mode) in [(1, Mode::Silent), (2, Mode::Performance), (3, Mode::Turbo)] {
+        r.firmware_mode = Mode::from_lenovo(code);
+        assert_eq!(r.detect(&o), (mode, "Lenovo firmware"))
+    }
+    for code in [0, 4, 255, u32::MAX] {
+        assert_eq!(Mode::from_lenovo(code), Mode::Unknown)
+    }
+    r.firmware_mode = Mode::Unknown;
+    r.firmware = "Custom".into();
+    r.learn(&mut o, false).unwrap();
+    assert_eq!(r.detect(&o).0, Mode::Silent);
+    o.performance = "red".into();
+    o.select_brand(Brand::Msi);
+    assert_eq!(r.detect(&o).0, Mode::Turbo);
+    assert!(!o.brand.supports("firmware"));
+    o.source = "middle".into();
+    assert_eq!(r.detect(&o), (Mode::Performance, "Manual"));
+    o.save(&path).unwrap();
+    let mut loaded = Options::load_for(&path, &t.1, Brand::Other).unwrap();
+    assert_eq!(loaded.brand, Brand::Msi);
+    assert_eq!(loaded.source, "middle");
+    loaded.select_brand(Brand::Lenovo);
+    assert_eq!(loaded.performance, "red");
+    assert_eq!(r.detect(&loaded).0, Mode::Silent);
+    loaded.select_brand(Brand::Asus);
+    assert_eq!(loaded.turbo_key, "old");
+    assert_eq!(loaded.performance, "hold");
 }

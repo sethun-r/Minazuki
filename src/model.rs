@@ -1,3 +1,4 @@
+use crate::brand::{Brand, Preferences};
 use crate::catalog::{Paper, Store};
 use anyhow::{ensure, Result};
 use serde::{Deserialize, Serialize};
@@ -30,6 +31,9 @@ fn defaults() -> BTreeMap<String, i32> {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Options {
+    pub brand: Brand,
+    pub profiles: BTreeMap<Brand, Preferences>,
+    pub web_renderer: bool,
     pub sliders: BTreeMap<String, i32>,
     pub neutral: bool,
     pub pause_full: bool,
@@ -46,6 +50,9 @@ pub struct Options {
 impl Default for Options {
     fn default() -> Self {
         Self {
+            brand: Brand::Asus,
+            profiles: BTreeMap::new(),
+            web_renderer: false,
             sliders: defaults(),
             neutral: true,
             pause_full: true,
@@ -62,16 +69,52 @@ impl Default for Options {
     }
 }
 impl Options {
+    fn profile_settings(&self) -> Preferences {
+        Preferences {
+            source: self.source.clone(),
+            performance: self.performance.clone(),
+            silent_key: self.silent_key.clone(),
+            turbo_key: self.turbo_key.clone(),
+        }
+    }
+    fn restore(&mut self, mut p: Preferences) {
+        p.normalize(self.brand);
+        self.source = p.source;
+        self.performance = p.performance;
+        self.silent_key = p.silent_key;
+        self.turbo_key = p.turbo_key;
+    }
+    pub fn select_brand(&mut self, brand: Brand) -> bool {
+        if brand == self.brand {
+            return false;
+        }
+        self.profiles.insert(self.brand, self.profile_settings());
+        self.brand = brand;
+        let p = self.profiles.remove(&brand).unwrap_or_default();
+        self.restore(p);
+        true
+    }
     pub fn load(file: &Path, store: &Store) -> Result<Self> {
+        Self::load_for(file, store, Brand::Asus)
+    }
+    pub fn load_for(file: &Path, store: &Store, detected: Brand) -> Result<Self> {
         if !file.exists() {
-            return Ok(Self::default());
+            return Ok(Self {
+                brand: detected,
+                ..Self::default()
+            });
         }
         ensure!(
             fs::metadata(file)?.len() <= 4 * 1024 * 1024,
             "Settings file too large"
         );
         let raw = fs::read_to_string(file)?;
-        let mut o: Self = serde_json::from_str(raw.trim_start_matches('\u{feff}'))?;
+        let value: serde_json::Value = serde_json::from_str(raw.trim_start_matches('\u{feff}'))?;
+        let legacy = value.get("brand").is_none();
+        let mut o: Self = serde_json::from_value(value)?;
+        if legacy && o.source != "asus" {
+            o.brand = detected
+        }
         let mut seen = HashSet::new();
         o.papers
             .retain_mut(|p| p.normalize() && seen.insert(p.id.clone()) && seen.len() <= 500);
@@ -87,18 +130,11 @@ impl Options {
                 id.clear()
             }
         }
-        if !matches!(o.source.as_str(), "auto" | "asus" | "windows" | "plan") {
-            o.source = "auto".into()
+        o.profiles.remove(&o.brand);
+        for (brand, profile) in &mut o.profiles {
+            profile.normalize(*brand)
         }
-        if !matches!(o.performance.as_str(), "red" | "mono" | "hold") {
-            o.performance = "mono".into()
-        }
-        if o.turbo_key == o.silent_key || o.turbo_key.len() > 128 {
-            o.turbo_key.clear()
-        }
-        if o.silent_key.len() > 128 {
-            o.silent_key.clear()
-        }
+        o.restore(o.profile_settings());
         let old = std::mem::replace(&mut o.sliders, defaults());
         for (key, v) in old {
             o.slider(&key, v);
@@ -176,6 +212,14 @@ pub enum Mode {
     Unknown,
 }
 impl Mode {
+    pub fn from_lenovo(raw: u32) -> Self {
+        match raw {
+            1 => Self::Silent,
+            2 => Self::Performance,
+            3 => Self::Turbo,
+            _ => Self::Unknown,
+        }
+    }
     pub fn from_asus(n: u32) -> Self {
         if n & 0x10000 == 0 || n >= 0x80000000 {
             return Self::Unknown;
@@ -201,33 +245,19 @@ pub struct Reading {
     pub plan: String,
     pub plan_id: String,
     pub overlay: String,
-    pub asus: Mode,
+    pub firmware_mode: Mode,
     pub firmware: String,
 }
 impl Reading {
     pub fn key(&self) -> String {
-        if self.plan_id.is_empty() && self.overlay.is_empty() && self.asus == Mode::Unknown {
+        if self.firmware == "Custom" {
+            return format!("{}|{}|Custom", self.plan_id, self.overlay);
+        }
+        if self.plan_id.is_empty() && self.overlay.is_empty() && self.firmware_mode == Mode::Unknown
+        {
             return String::new();
         }
-        format!("{}|{}|{:?}", self.plan_id, self.overlay, self.asus)
-    }
-    pub fn plan_mode(&self) -> Mode {
-        let s = self.plan.to_lowercase();
-        if s.contains("silent") || s.contains("quiet") {
-            return Mode::Silent;
-        }
-        if s.contains("turbo") {
-            return Mode::Turbo;
-        }
-        match self.plan_id.as_str() {
-            "64a64f24-65b9-4b56-befd-5ec1eaced9b3" => Mode::Silent,
-            "6fecc5ae-f350-48a5-b669-b472cb895ccf" => Mode::Turbo,
-            "381b4222-f694-41f0-9685-ff5bb260df2e" => Mode::Performance,
-            _ if s.contains("balanced") || s.contains("performance") => Mode::Performance,
-            "a1841308-3541-4fab-bc81-f71556f20b4a" => Mode::Silent,
-            _ if s.contains("power saver") => Mode::Silent,
-            _ => Mode::Unknown,
-        }
+        format!("{}|{}|{:?}", self.plan_id, self.overlay, self.firmware_mode)
     }
     pub fn windows_mode(&self) -> Mode {
         match self.overlay.as_str() {
@@ -248,12 +278,19 @@ impl Reading {
         }
     }
     pub fn detect(&self, options: &Options) -> (Mode, &'static str) {
-        let plan = (self.plan_mode(), "Power plan");
-        let fw = (self.asus, "ASUS firmware");
+        let brand = options.brand;
+        let plan = (brand.plan(&self.plan, &self.plan_id), "Power plan");
+        let fw = match brand.profile().firmware {
+            Some(label) => (self.firmware_mode, label),
+            None => (Mode::Unknown, "Unavailable"),
+        };
         let os = (self.windows_mode(), "Windows power mode");
         match options.source.as_str() {
             "plan" => return plan,
-            "asus" => return fw,
+            "firmware" | "asus" => return fw,
+            "low" => return (Mode::Silent, "Manual"),
+            "middle" => return (Mode::Performance, "Manual"),
+            "high" => return (Mode::Turbo, "Manual"),
             "windows" => return os,
             _ => {}
         }
@@ -265,6 +302,9 @@ impl Reading {
             if key == options.turbo_key {
                 return (Mode::Turbo, "Saved match");
             }
+        }
+        if brand == Brand::Lenovo && fw.0 != Mode::Unknown {
+            return fw;
         }
         for x in [plan, fw, os] {
             if matches!(x.0, Mode::Silent | Mode::Turbo) {

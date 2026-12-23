@@ -1,7 +1,7 @@
 name: Windows build and tests
 on:
   push:
-    branches: [main, rust-rewrite]
+    branches: [main, brand-profiles]
   workflow_dispatch:
 permissions:
   contents: read
@@ -25,7 +25,7 @@ jobs:
       - name: Test Rust, compile the x64 application and build the installer
         shell: cmd
         run: call Build.cmd
-      - name: Upgrade a running v1.1.1 and verify direct and tray launches
+      - name: Upgrade a running v2.0.0 and verify direct and tray launches
         shell: powershell
         timeout-minutes: 4
         run: .\tests\Startup.ps1
@@ -58,7 +58,7 @@ jobs:
           if-no-files-found: error
   publish:
     needs: windows
-    if: github.event_name == 'push' && github.repository == 'sethun-r/Minazuki' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release Minazuki v2.0.0')
+    if: github.event_name == 'push' && github.repository == 'sethun-r/Minazuki' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release Minazuki v2.1.0')
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -76,18 +76,17 @@ jobs:
           sha256sum -c SHA256SUMS.txt
           test "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" = "$GITHUB_SHA"
           cat > notes.md <<'NOTES'
-          ## Minazuki 2.0.0 for Windows x64
+          ## Minazuki 2.1.0 for Windows x64
 
           Download **Minazuki-Setup.exe** and run it over your current installation. Uninstalling first deletes local wallpaper copies. The installer is unsigned. The Windows ZIP also includes the source and instructions.
 
-          - Rebuilt the Windows application in Rust. The app uses WebView2 for its interface and web wallpapers. The .NET Framework and NAudio dependencies are gone.
-          - Normal launches open settings directly. Starting with Windows stays in the tray. Launch again to bring settings forward.
-          - Keeps the built-in wallpaper click-through and lets you toggle mouse input separately for each import.
-          - Retains Silent, Performance and Turbo assignments, fullscreen pause, web projects, videos and animated images.
-          - Supports the original Cosmo Media Player Pro v1.02 ZIP with Windows media details, artwork, audio bands and optional LRCLIB lyrics. Cosmo is a separate download.
+          - Choose your laptop under **Power sync → Laptop brand**. Profiles load mode names, detection preferences and saved matches.
+          - Lenovo Legion and LOQ models with compatible firmware can report Quiet, Balance and Performance directly. ASUS firmware support is retained.
+          - Acer, MSI, HP, Dell, Razer, Gigabyte and Other use Windows power modes and plan names. Manual modes are available when the manufacturer's app keeps its readings private.
+          - The built-in scene runs in Direct3D 11 on supported graphics drivers. Close settings to release the WebView2 preview. Imports and the compatibility renderer still use WebView2.
 
-          The Windows build passed Rust tests and an in-place upgrade from a running v1.1.1, including direct launch and reopening settings from the tray. Hardware-specific ASUS detection and live audio depend on your device and player.
+          Upgrade, startup and interaction tests run on Windows. Hardware support varies by laptop and driver.
           NOTES
-          gh release create v2.0.0 Minazuki-Setup.exe Minazuki-Windows-x64.zip SHA256SUMS.txt --latest --target "$GITHUB_SHA" --title "Minazuki v2.0.0" --notes-file notes.md
-          gh release view v2.0.0 --json url,tagName,isDraft,isPrerelease,assets --jq '{url,tagName,isDraft,isPrerelease,files:[.assets[].name]}'
-          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = v2.0.0
+          gh release create v2.1.0 Minazuki-Setup.exe Minazuki-Windows-x64.zip SHA256SUMS.txt --latest --target "$GITHUB_SHA" --title "Minazuki v2.1.0" --notes-file notes.md
+          gh release view v2.1.0 --json url,tagName,isDraft,isPrerelease,assets --jq '{url,tagName,isDraft,isPrerelease,files:[.assets[].name]}'
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = v2.1.0

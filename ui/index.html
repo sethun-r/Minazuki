@@ -10,7 +10,7 @@
 <body>
 <header>
  <img src="mark.svg" width="42" height="42" alt="">
- <h1>Minazuki <small>v2.0.0</small></h1>
+ <h1>Minazuki <small>v2.1.0</small></h1>
  <span id="save" aria-live="polite"></span>
  <div class="spacer"></div>
  <span id="state">Connecting</span>
@@ -71,46 +71,48 @@
      <div class="slider" id="rateRow"><label for="rate">Video speed</label><input id="rate" type="range" min="25" max="300" step="5"><output for="rate" id="rateValue"></output></div>
      <div class="slider"><label for="mediaLight">Brightness</label><input id="mediaLight" type="range" min="10" max="180"><output for="mediaLight" id="mediaLightValue"></output></div>
      <label id="fitRow" class="pair"><span>Screen fit</span><select id="fit"><option value="cover">Fill and crop</option><option value="contain">Fit entire image</option><option value="fill">Stretch</option></select></label>
-     <label class="switchrow"><span>Grayscale in Silent, red in Turbo</span><input id="colors" type="checkbox" role="switch"></label>
+     <label class="switchrow"><span id="colorLabel">Grayscale in Silent, red in Turbo</span><input id="colors" type="checkbox" role="switch"></label>
     </div>
     <button class="action" id="useAll">Use for all modes</button>
    </div>
    <div class="pair assignHead"><h2>Wallpaper by power mode</h2></div>
    <div class="assignments">
-    <label class="pair"><span>Silent</span><select id="silentPaper" aria-label="Silent wallpaper"></select></label>
-    <label class="pair"><span>Performance</span><select id="performancePaper" aria-label="Performance wallpaper"></select></label>
-    <label class="pair"><span>Turbo</span><select id="turboPaper" aria-label="Turbo wallpaper"></select></label>
+    <label class="pair"><span data-slot="silent">Silent</span><select id="silentPaper" aria-label="Silent wallpaper"></select></label>
+    <label class="pair"><span data-slot="performance">Performance</span><select id="performancePaper" aria-label="Performance wallpaper"></select></label>
+    <label class="pair"><span data-slot="turbo">Turbo</span><select id="turboPaper" aria-label="Turbo wallpaper"></select></label>
    </div>
    <p class="mutedTip">Selections apply immediately. Videos loop with sound off.</p>
   </div>
   <div id="art" hidden>
    <p id="appearanceHint" hidden>These controls adjust the built-in Minazuki animation. Select an import under Wallpapers to edit it.</p>
    <div id="sliders"></div>
-   <label class="switchrow accents"><span>Original color accents in Silent</span><input id="accents" role="switch" type="checkbox"></label>
+   <label class="switchrow accents"><span id="accentLabel">Original color accents in Silent</span><input id="accents" role="switch" type="checkbox"></label>
   </div>
   <div id="sync" hidden>
-   <h2>Armoury Crate · Color settings</h2>
-   <p>Use <kbd>Fn</kbd> + <kbd>F5</kbd> or Armoury Crate to switch modes. Plug in the charger to use Turbo.</p>
+   <div class="pair brandLine"><h2><label for="brand">Laptop brand</label></h2><select id="brand"></select></div>
+   <p id="brandHint"></p>
    <p id="customRule" hidden>These colors apply to Minazuki and imports with the grayscale and red option switched on.</p>
    <div class="mapping">
-    <div class="pair"><span>Silent</span><span id="silentRule">Monochrome</span></div>
-    <div class="pair"><span>Turbo</span><span class="red">Red</span></div>
-    <label class="pair"><span>Performance</span><select id="performance"><option value="mono">Monochrome</option><option value="red">Red</option><option value="hold">Keep last color</option></select></label>
+    <div class="pair"><span data-slot="silent">Silent</span><span id="silentRule">Monochrome</span></div>
+    <label class="pair"><span data-slot="performance">Performance</span><select id="performance"><option value="mono">Monochrome</option><option value="red">Red</option><option value="hold">Keep last color</option></select></label>
+    <div class="pair"><span data-slot="turbo">Turbo</span><span class="red">Red</span></div>
    </div>
-   <div class="pair block"><h2>Detection</h2><select id="sourceSelect" aria-label="Detection source"><option value="auto">Automatic</option><option value="plan">Power plan</option><option value="asus">ASUS firmware</option><option value="windows">Windows power mode</option></select></div>
+   <div class="pair block"><h2>Detection</h2><select id="sourceSelect" aria-label="Detection source"><option value="auto">Automatic</option><option value="plan">Power plan</option><option value="windows">Windows power mode</option></select></div>
    <dl>
     <dt>Power plan</dt><dd id="plan"></dd>
-    <dt>ASUS firmware</dt><dd id="firmware"></dd>
+    <dt id="firmwareLabel">Firmware</dt><dd id="firmware"></dd>
     <dt>Windows power mode</dt><dd id="overlay"></dd>
    </dl>
    <div class="pair block"><h2>Learn your modes</h2><button id="clear" class="link">Clear matches</button></div>
-   <p>If detection is wrong, switch to Silent, wait for the readings above to settle, then choose Learn Silent. Repeat for Turbo.</p>
+   <p id="learnHint"></p>
    <div class="learn">
     <button id="learnSilent" class="action">Learn Silent</button>
     <button id="learnTurbo" class="action">Learn Turbo</button>
    </div>
    <details><summary>Desktop compatibility</summary>
     <label class="switchrow"><span>Use the alternate desktop layer</span><input id="preferWorker" type="checkbox" role="switch"></label>
+    <label class="switchrow"><span>Use WebView2 for built-in wallpaper</span><input id="webRenderer" type="checkbox" role="switch"></label>
+    <p id="renderer"></p>
     <p id="layout"></p>
     <button id="restart" class="action">Restart wallpaper</button>
    </details>

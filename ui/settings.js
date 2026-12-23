@@ -164,6 +164,36 @@ $('music').onchange=()=>{
  paperSetting('music',$('music').checked);
 };
 $('onlineLyrics').onchange=()=>paperSetting('onlineLyrics',$('onlineLyrics').checked);
+let profileId='';
+function profile(data){
+ const profiles=data.profiles||[{id:'asus',label:'ASUS · ROG / TUF',tool:'Armoury Crate or Fn + F5',modes:['Silent','Performance','Turbo'],firmware:'ASUS firmware'}];
+ const config=profiles.find(p=>p.id===data.options.brand)||profiles[0];
+ const [low,mid,high]=config.modes;
+ if(profileId!==config.id){
+  profileId=config.id;
+  $('brand').replaceChildren(...profiles.map(p=>new Option(p.label,p.id)));
+  $('brand').value=config.id;
+  const sources=[['Automatic','auto'],['Power plan','plan'],['Windows power mode','windows']];
+  if(config.firmware)sources.push([config.firmware,'firmware']);
+  for(const [index,key] of ['low','middle','high'].entries())sources.push(['Manual · '+config.modes[index],key]);
+  $('sourceSelect').replaceChildren(...sources.map(([name,id])=>new Option(name,id)));
+  $('firmwareLabel').textContent=config.firmware||'';
+  $('firmwareLabel').hidden=$('firmware').hidden=!config.firmware;
+  $('brandHint').textContent='Switch modes in '+config.tool+'. '+(config.firmware?
+    'Automatic checks firmware and Windows power settings.':
+    'Automatic uses the power plan and power mode reported by Windows.');
+  $('learnHint').textContent='Switch to '+low+', wait for the readings to change, then choose Learn. Repeat for '+high+'. If both look identical, select a manual mode above.';
+  for(const [i,key] of ['silent','performance','turbo'].entries()){
+   document.querySelectorAll('[data-slot="'+key+'"]').forEach(el=>el.textContent=config.modes[i]);
+   $(key+'Paper').setAttribute('aria-label',config.modes[i]+' wallpaper');
+  }
+  $('normal').textContent=low;
+  document.querySelector('[data-view="red"]').textContent=high;
+  $('colorLabel').textContent='Grayscale in '+low+', red in '+high;
+  $('accentLabel').textContent='Original color accents in '+low;
+ }
+ return {Silent:low,Performance:mid,Turbo:high,Unknown:'Unknown mode'};
+}
 function render(data){
  if(data?.type==='music'){window.minazuki.music(data);return;}
  if(!data||data.type!=='status')return;
@@ -175,7 +205,8 @@ function render(data){
  $('state').classList.toggle('live',data.status==='Running');
  $('pause').lastElementChild.textContent=data.paused?'Resume':'Pause';
  $('pause').querySelector('path').setAttribute('d',data.paused?'M3 1l11 7-11 7z':'M3 2h3v12H3zm7 0h3v12h-3z');
- $('mode').textContent=data.mode==='Unknown'?'Unknown mode':data.mode;
+ const modes=profile(data);
+ $('mode').textContent=modes[data.mode]||'Unknown mode';
  $('look').textContent=data.style;$('look').title=data.style;
  $('look').classList.toggle('red',data.red);
  const label=data.mode==='Unknown'?'Check the readings in Power sync.':data.source+(data.source==='Power plan'&&data.plan?' · '+data.plan:'');
@@ -187,6 +218,8 @@ function render(data){
  $('pauseFull').checked=o.pauseFull;
  $('accents').checked=!o.neutral;
  $('preferWorker').checked=o.preferWorker;
+ $('webRenderer').checked=!!o.webRenderer;
+ $('renderer').textContent=(data.renderer||'')+' Close settings to free preview memory. Use WebView2 if the built-in desktop appears blank.';
  $('performance').value=o.performance;
  $('sourceSelect').value=o.source;
  for(const k of ['plan','overlay','firmware'])$(k).textContent=data[k]||'Unavailable';
@@ -194,7 +227,7 @@ function render(data){
  $('layout').textContent=data.layout+' on your primary display. Try the alternate layer if your desktop stays blank.';
  for(const mode of ['Silent','Turbo']){
   const b=$('learn'+mode);
-  b.textContent=(o[mode.toLowerCase()+'Key']?'✓  Relearn ':'Learn ')+mode;
+  b.textContent=(o[mode.toLowerCase()+'Key']?'✓  Relearn ':'Learn ')+modes[mode];
   b.disabled=!data.canLearn;
  }
  $('clear').disabled=!o.silentKey&&!o.turboKey;
@@ -227,8 +260,9 @@ document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{
 });
 $('check').onclick=()=>tab('sync');
 for(const key of ['pause','reset','clear','restart','dismiss'])$(key).onclick=()=>post(key);
-for(const key of ['startup','pauseFull','preferWorker'])$(key).onchange=()=>post('toggle',key,$(key).checked);
+for(const key of ['startup','pauseFull','preferWorker','webRenderer'])$(key).onchange=()=>post('toggle',key,$(key).checked);
 $('accents').onchange=()=>post('toggle','neutral',!$('accents').checked);
+$('brand').onchange=()=>post('select','brand',$('brand').value);
 $('sourceSelect').onchange=()=>post('select','source',$('sourceSelect').value);
 $('performance').onchange=()=>post('select','performance',$('performance').value);
 $('learnSilent').onclick=()=>post('learn','silent');
