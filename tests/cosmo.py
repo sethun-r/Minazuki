@@ -142,7 +142,9 @@ with sync_playwright() as pw:
     preview=frame(ui)
     send(ui,dict(track=track,timeline=timeline))
     preview.wait_for_selector('#lyrics.on')
-    assert 'Second line' in preview.locator('#lyrics').text_content()
+    # Cosmo marks the panel visible before a 200 ms lyric swap. Check the
+    # current line, since the same text may also appear as the next lyric.
+    wait(preview, "document.querySelector('#lyCur')?.textContent==='Second line'")
     assert queries==[''] and not external
     if os.environ.get('SHOTS'):ui.screenshot(path=os.path.join(os.environ['SHOTS'],'cosmo-preview.png'))
     ui.click('#music')
