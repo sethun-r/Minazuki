@@ -28,7 +28,7 @@
     [config.userContentController addUserScript:[[WKUserScript alloc] initWithSource:bridge
         injectionTime:WKUserScriptInjectionTimeAtDocumentStart forMainFrameOnly:YES]];
     if(self.testing){
-        NSString *readback=@"const get=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(k,o){return get.call(this,k,{...o,preserveDrawingBuffer:true})};";
+        NSString *readback=@"const get=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(k,o){return get.call(this,k,k==='webgl2'?{...o,preserveDrawingBuffer:true}:o)};";
         [config.userContentController addUserScript:[[WKUserScript alloc] initWithSource:readback
             injectionTime:WKUserScriptInjectionTimeAtDocumentStart forMainFrameOnly:YES]];
     }
@@ -89,7 +89,10 @@
     if (self.testing && [op isEqual:@"testError"]) NSLog(@"WebKit test error. %@",body[@"message"]);
     if (message.webView==self.scene && [self.scene.URL.absoluteString isEqual:entry]) {
         if ([op isEqual:@"ready"]) {if(self.testing) NSLog(@"Desktop page ready"); self.sceneReady=YES; self.lastScene=nil;}
-        else if ([op isEqual:@"painted"]) self.painted=YES;
+        else if ([op isEqual:@"painted"]) {
+            self.painted=YES;
+            if (self.testing) NSLog(@"Wallpaper painted. %@",body[@"message"]);
+        }
         else if ([op isEqual:@"error"]||[op isEqual:@"mediaError"]) {
             self.notice=[op isEqual:@"mediaError"]?@"This wallpaper could not play. Try an H.264 MP4 or an offline HTML project.":body[@"message"];
             NSLog(@"Minazuki scene error. %@",self.notice);

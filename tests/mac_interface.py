@@ -78,4 +78,38 @@ with sync_playwright() as pw:
         assert page.evaluate("document.documentElement.scrollWidth<=window.innerWidth")
     assert not errors,errors
     print('Mac UI, appearance and click settings, pause, import selection and layout passed.')
+    # Simulate an Intel VM where getContext succeeds but createShader fails.
+    page.add_init_script(path=str(root / 'macos/canvas.js'))
+    page.add_init_script("""
+        WebGL2RenderingContext.prototype.createShader=()=>null;
+        window.color=()=>{
+            const c=document.querySelector('canvas');
+            const a=c.getContext('2d')?.getImageData(0,0,c.width,c.height).data;
+            if(!a)return 'no canvas';
+            let red=0,lit=0;
+            for(let i=0;i<a.length;i+=4){
+                if(a[i]>9)lit++;
+                if(a[i]>a[i+1]*2+10)red++;
+            }
+            return lit<300?'empty':red>300?'red':'mono';
+        };
+    """)
+    page.set_viewport_size(dict(width=1010,height=702))
+    page.goto((root/'macos/settings.html').as_uri())
+    def wait_color(expected):
+        for _ in range(60):
+            if page.evaluate('color()') == expected:
+                return
+            page.wait_for_timeout(100)
+        raise AssertionError((expected, page.evaluate('color()'), errors))
+    wait_color('mono')
+    page.click('#try')
+    wait_color('red')
+    page.wait_for_timeout(1800)
+    if os.environ.get('SHOTS'):
+        page.screenshot(path=str(Path(os.environ['SHOTS'])/'fallback.png'))
+    page.click('#try')
+    wait_color('mono')
+    assert not errors,errors
+    print('Software portrait and both color transitions passed with a broken WebGL context.')
     browser.close()

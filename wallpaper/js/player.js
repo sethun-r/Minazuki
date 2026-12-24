@@ -66,7 +66,7 @@ function retire(layer,delay){
 }
 function revealNative(){
  clearTimeout(hideTimer);
- canvas.style.visibility='visible';
+ stage.querySelector('canvas').style.visibility='visible';
  builtin(false,!!live);
  const old=live;live=null;subscribe();
  if(old)retire(old,360);
@@ -124,7 +124,7 @@ function ready(layer){
  layer.frame.style.opacity='1';
  retire(old,360);
  clearTimeout(hideTimer);
- hideTimer=setTimeout(()=>{if(live===layer){canvas.style.visibility='hidden';builtin(true);}},400);
+ hideTimer=setTimeout(()=>{if(live===layer){stage.querySelector('canvas').style.visibility='hidden';builtin(true);}},400);
  subscribe();report('painted');
  if(preview)return;
  // A document can finish loading before the compositor has installed its

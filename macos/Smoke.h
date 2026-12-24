@@ -43,10 +43,10 @@
     }];
 }
 - (void)testColor {
-    NSString *pixels=@"(()=>{let c=document.querySelector('canvas'),gl=c.getContext('webgl2');"
-      "if(!gl)return 'no GL';let a=new Uint8Array(c.width*c.height*4);"
-      "gl.readPixels(0,0,c.width,c.height,gl.RGBA,gl.UNSIGNED_BYTE,a);let r=0,lit=0;"
-      "for(let i=0;i<a.length;i+=32){if(a[i]>9)lit++;if(a[i]>2*a[i+1]+10)r++}"
+    NSString *pixels=@"(()=>{const c=document.querySelector('canvas'),gl=c.getContext('webgl2');"
+      "let a;if(gl){a=new Uint8Array(c.width*c.height*4);gl.readPixels(0,0,c.width,c.height,gl.RGBA,gl.UNSIGNED_BYTE,a)}"
+      "else a=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let r=0,lit=0;"
+      "for(let i=0;i<a.length;i+=4){if(a[i]>9)lit++;if(a[i]>2*a[i+1]+10)r++}"
       "return lit<300?'empty':r>300?'red':'mono'})()";
     [self.scene evaluateJavaScript:pixels completionHandler:^(id color,NSError *err){
         if(![color isEqual:@"mono"])[self failTest:[NSString stringWithFormat:@"First frame %@ %@",color,err]];
@@ -61,7 +61,7 @@
                 [self later:3.6 perform:^{
                     [self.scene evaluateJavaScript:pixels completionHandler:^(id third,NSError *error){
                         if(![third isEqual:@"mono"])[self failTest:[NSString stringWithFormat:@"Return frame %@ %@",third,error]];
-                        NSLog(@"MAC PASS. Desktop click controller turned real WebGL pixels monochrome, red and back.");
+                        NSLog(@"MAC PASS. Desktop click controller turned the rendered pixels monochrome, red and back.");
                         [self testImport];
                     }];
                 }];

@@ -22,6 +22,9 @@ fi
 cp macos/Info.plist "$app/Contents/"
 plutil -lint "$app/Contents/Info.plist"
 cp -R wallpaper "$resources/web/"
+# Both the preview and desktop load the same renderer. Only the Mac build
+# ships the software fallback for WebKit without WebGL 2.
+cat macos/canvas.js wallpaper/js/main.js > "$resources/web/wallpaper/js/main.js"
 cp ui/{mark.svg,style.css} "$resources/web/ui/"
 cp macos/settings.{html,css,js} "$resources/web/macos/"
 # Only the Mac bundle uses a custom WebKit origin for local content.

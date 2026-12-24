@@ -1,4 +1,4 @@
-// Minazuki. The desktop only accepts state from the local Windows host.
+// Minazuki. The desktop only accepts state from the local host.
 (() => {
 'use strict';
 const canvas=document.querySelector('canvas');
@@ -17,7 +17,17 @@ let engine;
 window.minazuki={
  configure(msg) {
   try {
-   if(!engine)engine=createRenderer();
+   if(!engine){
+    try{engine=createRenderer();}
+    catch(error){
+     if(!window.minazukiCanvas)throw error;
+     // An incomplete WebGL context still owns its canvas. A 2D context
+     // needs a fresh element, including when shader allocation fails.
+     const replacement=canvas.cloneNode(false);
+     canvas.replaceWith(replacement);
+     engine=window.minazukiCanvas(replacement,preview,notify);
+    }
+   }
    engine.configure(msg);
   } catch(e){notify('error',e.message);}
  },
@@ -68,11 +78,6 @@ function configure(msg){
 
 
 function invalidate(){dirty=true;paintOnce=true;last=nextFrame=0;schedule();}
-new ResizeObserver(invalidate).observe(canvas);
-window.addEventListener('resize',invalidate);
-document.addEventListener('visibilitychange',()=>{last=nextFrame=0;schedule();});
-canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();loaded=false;});
-canvas.addEventListener('webglcontextrestored',()=>location.reload());
 function program(src){
  const pr=gl.createProgram();
  for(const [type,str] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,src]]){
@@ -155,9 +160,14 @@ function loop(now){
  nextFrame+=interval;
  render(last&&!paused?Math.min((now-last)/1000,.25):0);
  last=paused?0:now;paintOnce=false;
- if(first){first=false;notify('painted','');}
+ if(first){first=false;notify('painted','WebGL 2');}
  schedule();
 }
+new ResizeObserver(invalidate).observe(canvas);
+window.addEventListener('resize',invalidate);
+document.addEventListener('visibilitychange',()=>{last=nextFrame=0;schedule();});
+canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();loaded=false;});
+canvas.addEventListener('webglcontextrestored',()=>location.reload());
 const img=new Image();
 img.onload=()=>{
  const tex=texture(1,1,1,null);
