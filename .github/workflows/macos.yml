@@ -6,22 +6,11 @@ on:
 permissions:
   contents: read
 jobs:
-  compatibility:
-    name: Launch a development build on Intel macOS 15
-    runs-on: macos-15-intel
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
-      - name: Check deployment target and WebKit APIs
-        run: bash macos/build.sh --native-test
-      - name: Exercise the debug app on Intel
-        timeout-minutes: 3
-        run: target/mac/Minazuki.app/Contents/MacOS/Minazuki --self-test
   universal:
-    name: Build universal app and test on Apple Silicon
-    runs-on: macos-26
+    name: Build the universal app and test on Intel
+    # A release promotion reuses the exact archive that passed on both Macs.
+    if: ${{ !(github.event_name == 'push' && github.repository == 'sethun-r/Minazuki' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Add the tested Mac download to v2.1.0')) }}
+    runs-on: macos-15-intel
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -31,7 +20,7 @@ jobs:
         run: |
           rustup target add aarch64-apple-darwin x86_64-apple-darwin
           uname -m
-          test "$(uname -m)" = arm64
+          test "$(uname -m)" = x86_64
           sw_vers
           xcrun clang -fobjc-arc -fblocks -mmacosx-version-min=13 -fsyntax-only macos/Desktop.m
       - name: Check Rust behavior
@@ -53,10 +42,18 @@ jobs:
           name: Minazuki-macOS
           path: dist/
           if-no-files-found: error
-  intel:
-    name: Test the packaged app on Intel
+  test:
+    name: Test the packaged app on ${{ matrix.arch }}
     needs: universal
-    runs-on: macos-15-intel
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15-intel
+            arch: x86_64
+          - os: macos-15
+            arch: arm64
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 8
     steps:
       - uses: actions/download-artifact@v4
@@ -66,7 +63,7 @@ jobs:
         timeout-minutes: 3
         run: |
           uname -m
-          test "$(uname -m)" = x86_64
+          test "$(uname -m)" = "${{ matrix.arch }}"
           shasum -a 256 -c Minazuki-macOS-SHA256.txt
           ditto -xk Minazuki-macOS-Universal.zip .
           codesign --verify --deep --strict --verbose=2 Minazuki.app
@@ -74,16 +71,13 @@ jobs:
           Minazuki.app/Contents/MacOS/Minazuki --self-test
   publish:
     name: Add the tested Mac app to the existing release
-    needs: [compatibility, universal, intel]
     if: github.event_name == 'push' && github.repository == 'sethun-r/Minazuki' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Add the tested Mac download to v2.1.0')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: write
+      actions: read
     steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: Minazuki-macOS
       - name: Preserve the Windows download and publish the two Mac files
         env:
           GH_REPO: ${{ github.repository }}
@@ -93,6 +87,16 @@ jobs:
           tag=v2.1.0
           zip=Minazuki-macOS-Universal.zip
           sums=Minazuki-macOS-SHA256.txt
+          runs="repos/$GH_REPO/actions/workflows/macos.yml/runs"
+          check="branch=macos-click&event=push&status=success&head_sha=$GITHUB_SHA"
+          tested=$(gh api "$runs?$check" | jq -er --arg sha "$GITHUB_SHA" --arg repo "$GH_REPO" '
+            [.workflow_runs[] | select(.head_sha==$sha and .head_repository.full_name==$repo and
+              .head_branch=="macos-click" and .event=="push" and .conclusion=="success")][0].id')
+          gh api "repos/$GH_REPO/actions/runs/$tested/jobs" | jq -e '
+            [.jobs[] | select(.conclusion=="success") | .name] |
+            contains(["Build the universal app and test on Intel","Test the packaged app on arm64","Test the packaged app on x86_64"])'
+          echo "Using the verified archive from run $tested"
+          gh run download "$tested" --repo "$GH_REPO" --name Minazuki-macOS
           sha256sum -c "$sums"
           test "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" = "$GITHUB_SHA"
           test "$(gh api "repos/$GH_REPO/commits/$tag" --jq .sha)" = d55ec3853655b2ca51b113e1f5ea7dbf0a5c929b
@@ -115,7 +119,7 @@ jobs:
           Click empty desktop space to turn the built-in animation red. Click again for monochrome. You can also click the preview or switch colors from the menu bar. Close settings to keep the wallpaper running. The Mac app uses one wallpaper at a time and has no power profiles. Cosmo's Windows media integration is Windows-only.
 
           NOTES
-          printf '[Mac source at the tested commit](https://github.com/%s/tree/%s) · [Mac tests](https://github.com/%s/actions/runs/%s)\n\n' "$GH_REPO" "$GITHUB_SHA" "$GH_REPO" "$GITHUB_RUN_ID" >> notes.md
+          printf '[Mac source at the tested commit](https://github.com/%s/tree/%s) · [Mac tests](https://github.com/%s/actions/runs/%s)\n\n' "$GH_REPO" "$GITHUB_SHA" "$GH_REPO" "$tested" >> notes.md
           gh api "$endpoint" > current.json
           jq -j '.body // ""' current.json >> notes.md
           jq -n --rawfile body notes.md '{body:$body}' | gh api "repos/$GH_REPO/releases/$(jq -r .id before.json)" --method PATCH --input - --silent
