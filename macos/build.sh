@@ -11,9 +11,14 @@ exe="$app/Contents/MacOS/Minazuki"
 icons="$PWD/target/mac/Minazuki.iconset"
 rm -rf "$app" "$icons"
 mkdir -p "$resources/web/"{ui,macos} "$app/Contents/MacOS" "$icons"
-cargo build --release --locked --bin Minazuki --target "$arm" --target "$intel"
-lipo -create "target/$arm/release/Minazuki" "target/$intel/release/Minazuki" -output "$exe"
-lipo "$exe" -verify_arch arm64 x86_64
+if [[ "${1:-}" == "--native-test" ]]; then
+    cargo build --locked --bin Minazuki
+    cp target/debug/Minazuki "$exe"
+else
+    cargo build --release --locked --bin Minazuki --target "$arm" --target "$intel"
+    lipo -create "target/$arm/release/Minazuki" "target/$intel/release/Minazuki" -output "$exe"
+    lipo "$exe" -verify_arch arm64 x86_64
+fi
 cp macos/Info.plist "$app/Contents/"
 plutil -lint "$app/Contents/Info.plist"
 cp -R wallpaper "$resources/web/"

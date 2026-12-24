@@ -7,15 +7,18 @@ permissions:
   contents: read
 jobs:
   compatibility:
-    name: Check AppKit build on Intel macOS 15
+    name: Launch a development build on Intel macOS 15
     runs-on: macos-15-intel
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
       - name: Check deployment target and WebKit APIs
-        run: xcrun clang -fobjc-arc -fblocks -mmacosx-version-min=13 -fsyntax-only macos/Desktop.m
+        run: bash macos/build.sh --native-test
+      - name: Exercise the debug app on Intel
+        timeout-minutes: 3
+        run: target/mac/Minazuki.app/Contents/MacOS/Minazuki --self-test
   universal:
     name: Build universal app and test on Apple Silicon
     runs-on: macos-26
@@ -69,3 +72,54 @@ jobs:
           codesign --verify --deep --strict --verbose=2 Minazuki.app
           lipo Minazuki.app/Contents/MacOS/Minazuki -verify_arch x86_64 arm64
           Minazuki.app/Contents/MacOS/Minazuki --self-test
+  publish:
+    name: Add the tested Mac app to the existing release
+    needs: [compatibility, universal, intel]
+    if: github.event_name == 'push' && github.repository == 'sethun-r/Minazuki' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Add the tested Mac download to v2.1.0')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Minazuki-macOS
+      - name: Preserve the Windows download and publish the two Mac files
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=v2.1.0
+          zip=Minazuki-macOS-Universal.zip
+          sums=Minazuki-macOS-SHA256.txt
+          sha256sum -c "$sums"
+          test "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          test "$(gh api "repos/$GH_REPO/commits/$tag" --jq .sha)" = d55ec3853655b2ca51b113e1f5ea7dbf0a5c929b
+          endpoint="repos/$GH_REPO/releases/tags/$tag"
+          gh api "$endpoint" > before.json
+          jq -e '.tag_name=="v2.1.0" and (.draft|not) and (.prerelease|not) and
+            (.assets|map(.name)|contains(["Minazuki-Setup.exe","Minazuki-Windows-x64.zip","SHA256SUMS.txt"]))' before.json
+          # gh refuses duplicate filenames. Leave the existing release tag and all assets intact.
+          gh release upload "$tag" "$zip" "$sums"
+          mkdir check
+          gh release download "$tag" -p "$zip" -p "$sums" -D check
+          cmp "$zip" "check/$zip"
+          cmp "$sums" "check/$sums"
+          (cd check && sha256sum -c "$sums")
+          cat > notes.md <<'NOTES'
+          ## Minazuki 2.1.0 for macOS
+
+          Download **Minazuki-macOS-Universal.zip** for Apple Silicon or Intel on macOS 13 or later. Unzip it, move **Minazuki.app** to Applications and open it. The app is ad-hoc signed and has no Apple notarization. Review [Apple’s app safety guidance](https://support.apple.com/en-us/102445) if macOS blocks it.
+
+          Click empty desktop space to turn the built-in animation red. Click again for monochrome. You can also click the preview or switch colors from the menu bar. Close settings to keep the wallpaper running. The Mac app uses one wallpaper at a time and has no power profiles. Cosmo's Windows media integration is Windows-only.
+
+          NOTES
+          printf '[Mac source at the tested commit](https://github.com/%s/tree/%s) · [Mac tests](https://github.com/%s/actions/runs/%s)\n\n' "$GH_REPO" "$GITHUB_SHA" "$GH_REPO" "$GITHUB_RUN_ID" >> notes.md
+          gh api "$endpoint" > current.json
+          jq -j '.body // ""' current.json >> notes.md
+          jq -n --rawfile body notes.md '{body:$body}' | gh api "repos/$GH_REPO/releases/$(jq -r .id before.json)" --method PATCH --input - --silent
+          gh api "$endpoint" > after.json
+          jq -e --slurpfile old before.json '(.id==$old[0].id) and (.tag_name==$old[0].tag_name) and
+            (.body|endswith($old[0].body)) and ((($old[0].assets|map(.id))-(.assets|map(.id)))|length==0)' after.json
+          jq '{html_url,tag_name,draft,prerelease,files:[.assets[]|{name,digest,browser_download_url}]}' after.json

@@ -1,8 +1,23 @@
 # Minazuki v2.1.0
 
-Minazuki matches your live wallpaper to your laptop's power mode on Windows 11 x64. Give each mode a different wallpaper or use one scene that changes color. Minazuki reads your power settings without changing power plans, fan speeds or performance limits.
+Minazuki is a live wallpaper app for Windows and macOS. On Mac, click the desktop to change the built-in animation. On Windows, the wallpaper follows your laptop’s power mode.
 
-## Install or upgrade
+## Install on Mac
+
+1. Download [Minazuki-macOS-Universal.zip](https://github.com/sethun-r/Minazuki/releases/download/v2.1.0/Minazuki-macOS-Universal.zip). The same app supports Apple Silicon and Intel Macs running macOS 13 or later.
+2. Unzip the file, move **Minazuki.app** into **Applications** and open it. This build is ad-hoc signed and has no Apple notarization. If macOS blocks it, review [Apple’s app safety guidance](https://support.apple.com/en-us/102445) before deciding whether to open it.
+3. With the built-in wallpaper active, **left-click an empty spot on your main desktop**. Minazuki turns red. Click again to return to monochrome. A single trackpad click works too.
+4. Close settings to leave Minazuki running. Use the half-circle menu bar icon to reopen settings, switch colors, pause or quit.
+
+The Mac app has one active wallpaper. It remembers your last color and the **Click desktop to switch color** setting. You can also click the preview or use the color button. Adjust speed, density, brightness, frame limit and other effects in **Appearance**. **Open at login** is optional.
+
+Use **Add wallpaper** to import a local web project, image or video. The app keeps a copy under `~/Library/Application Support/Minazuki/Wallpapers`. Choose an item and click **Set wallpaper** to use it again. Web imports have their own **Mouse interaction** switch. They run in WebKit and may depend on browser features or codecs. The Windows media bridge for Cosmo and laptop power profiles are Windows-only.
+
+Finder keeps the original click. macOS may also reveal your desktop, depending on your system settings. On desktops where Finder icons share the desktop window, a click on an icon can also switch color. To avoid this, turn off desktop click switching and use the menu bar or preview instead.
+
+## Install or upgrade on Windows
+
+On Windows 11 x64, give each mode a different wallpaper or use one scene that changes color. Minazuki reads your power settings without changing power plans, fan speeds or performance limits.
 
 1. Download [Minazuki-Setup.exe](https://github.com/sethun-r/Minazuki/releases/download/v2.1.0/Minazuki-Setup.exe) or run the installer in the Windows package. The installer is unsigned.
 2. Install v2.1.0 directly over the previous version to keep your settings and wallpaper library. If v1.1 shows only a tray icon, the installer can close that copy. Uninstalling first removes imported copies.
@@ -12,7 +27,7 @@ Minazuki matches your live wallpaper to your laptop's power mode on Windows 11 x
 
 The wallpaper uses the primary display. Settings and imports require [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). The built-in preview and compatibility renderer need WebGL 2.
 
-## Laptop profiles and color changes
+## Windows laptop profiles and color changes
 
 Minazuki suggests a brand from Windows when you first open it. Changing the profile updates the mode names, detection options and wallpaper menus immediately. Each profile remembers its detection source, learned matches and middle-mode color. Wallpaper assignments and appearance controls are shared.
 
@@ -32,13 +47,13 @@ On compatible Lenovo and ASUS laptops, **Automatic** checks firmware as well as 
 
 If the readings change but the wrong color appears, use **Learn your modes**. Save one match at each end of the range. If Windows reports the same readings for both, choose a **Manual** mode under **Detection**. For imports, enable the grayscale and red option on the selected wallpaper to apply the effect.
 
-## Reducing memory use
+## Reducing memory use on Windows
 
 The Rust host renders the built-in scene with Direct3D 11 on supported drivers. **Close the settings window** to release the WebView2 preview while the wallpaper continues in the tray. Under **Power sync → Desktop compatibility**, check which renderer is active. Leave **Use WebView2 for built-in wallpaper** off for lower memory use. If Direct3D fails, the app falls back to WebView2 automatically. The switch also lets you force WebView2 if the desktop looks blank.
 
 Web, image and video imports still use WebView2. They can start without loading the built-in scene's graphics resources. To reduce graphics work, lower **Appearance → Frame limit** or enable **Pause during full-screen apps**.
 
-## Cosmo Media Player Pro v1.02
+## Cosmo Media Player Pro v1.02 on Windows
 
 1. Open Minazuki v2.1.0.
 2. Choose **Wallpapers → Add wallpaper**, select the original [Cosmo Media Player Pro v1.02 ZIP](https://www.desktophut.com/cosmo-media-player-pro-v102-live-wallpaper-0ezf) and select **Use for all modes**. The wallpaper is a separate download. Existing unmodified imports are recognized when Minazuki starts.
@@ -48,7 +63,7 @@ Web, image and video imports still use WebView2. They can start without loading 
 
 The media connection is limited to the recognized v1.02 files. A renamed or nested ZIP works. A modified script or a different wallpaper version may open as a regular web wallpaper. Turn **Windows media** off to stop sharing playback with this import. Minazuki processes output levels locally, never uses the microphone and saves no audio.
 
-## Mouse interaction
+## Windows mouse interaction
 
 Select an imported wallpaper under **Wallpapers** to see **Mouse interaction**. Each import has its own switch, enabled by default, including older imports. Turning it off takes effect immediately in the preview and on the desktop. The built-in Minazuki scene always ignores the mouse and follows your power mode.
 
@@ -66,6 +81,8 @@ The app also supports MP4, M4V, WebM, GIF, WebP, PNG, APNG and JPEG. Codec avail
 
 ## Build and test
 
-Install the Rust MSVC toolchain, Visual Studio C++ Build Tools and a Windows SDK. Run `Build.cmd` on x64 Windows to test and build the app. Install NSIS 3 to create the installer. See [Development.md](Development.md) for the browser tests and [Readme.txt](Readme.txt) for setup, power detection and troubleshooting.
+On Mac, install Rust and Xcode command-line tools. Run `rustup target add aarch64-apple-darwin x86_64-apple-darwin` and `bash macos/build.sh` to create `target/mac/Minazuki.app`. See [Development.md](Development.md) for the Mac tests.
+
+On Windows, install the Rust MSVC toolchain, Visual Studio C++ Build Tools and a Windows SDK. Run `Build.cmd` on x64 Windows to test and build the app. Install NSIS 3 to create the installer. See [Development.md](Development.md) for the browser tests and [Readme.txt](Readme.txt) for setup, power detection and troubleshooting.
 
 The built-in scene adapts the supplied Unohana Minazuki ASCII web wallpaper. Microsoft WebView2 SDK files are distributed with the [license](dependencies/WebView2-LICENSE.txt) and [notices](dependencies/WebView2-NOTICE.txt). [Rust dependency licenses](dependencies/Rust-LICENSES.txt) ship with the installer.

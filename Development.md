@@ -1,5 +1,25 @@
 # Minazuki 2.1.0 development
 
+## Build and test on macOS
+
+Install Rust and Xcode command-line tools on macOS 13 or later. Use the stable Rust toolchain.
+
+~~~sh
+rustup target add aarch64-apple-darwin x86_64-apple-darwin
+cargo test --locked
+bash macos/build.sh
+target/mac/Minazuki.app/Contents/MacOS/Minazuki --self-test
+open target/mac/Minazuki.app
+~~~
+
+The universal app uses the Rust controller in `src/mac.rs` and a thin Objective-C bridge to AppKit and WebKit. The Mac controller has a single selection and remembers its own click and color preferences. The Mac settings page never loads Windows power controls. `macos/Assets.h` serves bundled pages and per-import resources using a private URL scheme with bounded reads. Only messages from the trusted top-level settings page can change preferences. Imports use the same Rust validation as on Windows.
+
+The desktop window sits below the Finder icon layer on the primary display and ignores mouse input. An AppKit monitor observes primary clicks, checks the window layer and passes eligible gestures to the controller. It does not capture keystrokes or request Accessibility. If the app already has that access it can also reject individual Finder items. Dragging, a long press, pausing and selecting an import suppress color changes. Moving the mouse is observed only for interactive web imports.
+
+Run `python tests/mac_interface.py` with Chromium and Playwright for the settings test. The native smoke test uses an isolated temporary library and a nonpersistent web data store. It sends test clicks through the controller, reads the rendered pixels, checks a local .web import and reopens settings. It never injects clicks into another app. For a physical check, press and release on an empty desktop area, then test drag selection, a foreground window and the menu bar color switch. Test the click setting after quitting and relaunching.
+
+The Mac workflow combines both CPU architectures, ad-hoc signs the bundle and tests it on Apple Silicon and Intel before publishing the ZIP. The v2.1.0 tag predates the Mac port, so the release notes link to the Mac build's exact source commit.
+
 ## Build the Windows application
 
 Use x64 Windows, the stable Rust MSVC toolchain, Visual Studio C++ Build Tools, the Windows 10 or 11 SDK (including rc.exe and fxc.exe) and the Evergreen WebView2 Runtime. NSIS 3 is required to build the installer.

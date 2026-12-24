@@ -39,6 +39,11 @@
     config.mediaTypesRequiringUserActionForPlayback=WKAudiovisualMediaTypeAudio;
     config.preferences.javaScriptCanOpenWindowsAutomatically=NO;
     if (self.testing) config.websiteDataStore=WKWebsiteDataStore.nonPersistentDataStore;
+    if(self.testing){
+        [config.userContentController addUserScript:[[WKUserScript alloc]
+            initWithSource:@"window.addEventListener('error',e=>window.webkit.messageHandlers.minazuki.postMessage({type:'testError',message:e.message||'asset error'}),true)"
+            injectionTime:WKUserScriptInjectionTimeAtDocumentStart forMainFrameOnly:YES]];
+    }
     WKWebView *view=[[WKWebView alloc] initWithFrame:frame configuration:config];
     view.navigationDelegate=self;
     view.UIDelegate=self;
@@ -81,8 +86,9 @@
     NSDictionary *body=message.body;
     NSString *op=body[@"type"];
     if (![op isKindOfClass:NSString.class]) return;
+    if (self.testing && [op isEqual:@"testError"]) NSLog(@"WebKit test error. %@",body[@"message"]);
     if (message.webView==self.scene && [self.scene.URL.absoluteString isEqual:entry]) {
-        if ([op isEqual:@"ready"]) {self.sceneReady=YES; self.lastScene=nil;}
+        if ([op isEqual:@"ready"]) {if(self.testing) NSLog(@"Desktop page ready"); self.sceneReady=YES; self.lastScene=nil;}
         else if ([op isEqual:@"painted"]) self.painted=YES;
         else if ([op isEqual:@"error"]||[op isEqual:@"mediaError"]) {
             self.notice=[op isEqual:@"mediaError"]?@"This wallpaper could not play. Try an H.264 MP4 or an offline HTML project.":body[@"message"];
@@ -92,7 +98,7 @@
         return;
     }
     if (message.webView!=self.ui || ![self.ui.URL.absoluteString isEqual:panel]) return;
-    if ([op isEqual:@"ready"]) {self.uiReady=YES;[self refresh];return;}
+    if ([op isEqual:@"ready"]) {if(self.testing) NSLog(@"Settings page ready"); self.uiReady=YES;[self refresh];return;}
     if ([op isEqual:@"pick"]) {[self pick];return;}
     if ([op isEqual:@"remove"]) {[self confirmRemoval:body[@"id"]];return;}
     if ([op isEqual:@"dismiss"]) {self.notice=nil;[self refresh];return;}
@@ -327,7 +333,10 @@
     [notes addObserver:self selector:@selector(sleep:) name:NSWorkspaceScreensDidSleepNotification object:nil];
     [notes addObserver:self selector:@selector(wake:) name:NSWorkspaceScreensDidWakeNotification object:nil];
     [self refresh];
-    if(self.testing)[self runTests];
+    if (self.testing) {
+        NSLog(@"Mac self-test starting. Wallpaper on %@",NSStringFromRect(self.wall.frame));
+        [self runTests];
+    }
 }
 - (void)applicationWillTerminate:(NSNotification *)note {
     if (self.monitor) [NSEvent removeMonitor:self.monitor];
