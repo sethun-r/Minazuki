@@ -13,7 +13,7 @@ rm -rf "$app" "$icons"
 mkdir -p "$resources/web/"{ui,macos} "$app/Contents/MacOS" "$icons"
 cargo build --release --locked --bin Minazuki --target "$arm" --target "$intel"
 lipo -create "target/$arm/release/Minazuki" "target/$intel/release/Minazuki" -output "$exe"
-lipo -verify_arch arm64 x86_64 "$exe"
+lipo "$exe" -verify_arch arm64 x86_64
 cp macos/Info.plist "$app/Contents/"
 plutil -lint "$app/Contents/Info.plist"
 cp -R wallpaper "$resources/web/"

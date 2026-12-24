@@ -67,5 +67,5 @@ jobs:
           shasum -a 256 -c Minazuki-macOS-SHA256.txt
           ditto -xk Minazuki-macOS-Universal.zip .
           codesign --verify --deep --strict --verbose=2 Minazuki.app
-          lipo -verify_arch x86_64 arm64 Minazuki.app/Contents/MacOS/Minazuki
+          lipo Minazuki.app/Contents/MacOS/Minazuki -verify_arch x86_64 arm64
           Minazuki.app/Contents/MacOS/Minazuki --self-test
