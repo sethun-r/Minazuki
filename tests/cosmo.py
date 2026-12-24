@@ -120,6 +120,7 @@ with sync_playwright() as pw:
                  silentPaper=paper_id,turboPaper=paper_id,performancePaper=paper_id)
     state=dict(type='status',options=options,activeId=paper_id,red=False,mode='Silent',source='Power plan',style=paper['name'],
                startup=True,saveState='Saved',status='Running',notice='',importNumber=0)
+    state['liveControls']=json.loads((folder/'controls.json').read_text())[paper_id]
     ui.evaluate("x=>emit(x)",state)
     preview=frame(ui)
     assert ui.locator('#music').is_checked() and not ui.locator('#onlineLyrics').is_checked()
@@ -137,6 +138,16 @@ with sync_playwright() as pw:
     wait(f,"v=>localStorage.getItem('cosmoplayer.settings.v1')===v",arg=new)
     wait(f,"values=>Array.from(document.querySelectorAll('#cp-panel input[type=range]'),n=>n.value).some((v,i)=>v!==values[i])",arg=old_controls)
     preview.click('#cp-gear')
+    ui.click('[data-tab=art]')
+    assert ui.is_visible('#property-playerscale') and ui.is_hidden('#sliders')
+    ui.focus('#property-playerscale')
+    ui.keyboard.press('ArrowRight')
+    assert ui.evaluate("events.at(-1)")==dict(type='paper',key='property:playerscale',message=paper_id,value='101')
+    wait(preview, "JSON.parse(localStorage.getItem('cosmoplayer.settings.v1')).playerscale===101")
+    wait(f, "JSON.parse(localStorage.getItem('cosmoplayer.settings.v1')).playerscale===101")
+    assert frame(ui)==preview
+    print('Cosmo player scale updated from Appearance without a reload.',flush=True)
+    if os.environ.get('SHOTS'):ui.screenshot(path=os.path.join(os.environ['SHOTS'],'live-cosmo.png'))
     ui.click('#onlineLyrics')
     wait(ui,"document.querySelector('iframe[src$=\"lyrics=1\"]')")
     preview=frame(ui)
@@ -154,6 +165,7 @@ with sync_playwright() as pw:
     ui.wait_for_timeout(500)
     assert preview.locator('#player.is-idle').count()==1 and ui.locator('#onlineLyrics').is_disabled()
     assert ui.evaluate("events.filter(e=>e.type==='musicPreview').at(-1).key===''")
+    ui.click('[data-tab=papers]')
     ui.click('[data-id=""]')
     assert not ui.locator('#musicControls').is_visible()
     scene(desk,None)

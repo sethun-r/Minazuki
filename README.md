@@ -1,11 +1,26 @@
-# Minazuki v2.1.0
+# Minazuki v2.2.0
 
 Minazuki is a live wallpaper app for Windows and macOS. On Mac, click the desktop to change the built-in animation. On Windows, the wallpaper follows your laptop’s power mode.
 
+## Edit the wallpaper on your desktop
+
+1. Apply a wallpaper under **Wallpapers**. Opening **Appearance** always returns to the wallpaper on your desktop, even if you were previewing a different one.
+2. Check the name above the controls. Edit a value to see it change on the desktop and in the preview. On Windows the editor follows power mode changes while it stays open.
+3. Switch away and come back to pick up where you left off. Changes save automatically on this computer, separately for each library entry. **Reset** restores only the displayed wallpaper's appearance and leaves your input and media preferences in place.
+
+| Live wallpaper | Appearance controls |
+| --- | --- |
+| Built-in Minazuki | Motion, transition speed, frame limit, ASCII density, size, effects and original color accents |
+| All imports | Brightness, contrast, saturation, hue, blur and zoom |
+| Image or video | Screen fit, plus speed for videos |
+| Web project | Mouse interaction and supported project sliders, switches, colors and lists under **Wallpaper controls** |
+
+Compatible web projects expose controls through `project.json` or `LivelyProperties.json` and implement the corresponding listener. A plain HTML page still gets Minazuki's visual adjustments. Settings inside a wallpaper's own gear menu can use separate storage. The original files stay untouched.
+
 ## Install on Mac
 
-1. Download [Minazuki-macOS-Universal.zip](https://github.com/sethun-r/Minazuki/releases/download/v2.1.0/Minazuki-macOS-Universal.zip). The same app supports Apple Silicon and Intel Macs running macOS 13 or later.
-2. Unzip the file, move **Minazuki.app** into **Applications** and open it. This build is ad-hoc signed and has no Apple notarization. If macOS blocks it, review [Apple’s app safety guidance](https://support.apple.com/en-us/102445) before deciding whether to open it.
+1. Download [Minazuki-macOS-Universal.zip](https://github.com/sethun-r/Minazuki/releases/download/v2.2.0/Minazuki-macOS-Universal.zip). The same app supports Apple Silicon and Intel Macs running macOS 13 or later.
+2. Quit any existing copy. Unzip the file, move **Minazuki.app** into **Applications** and open it. This build is ad-hoc signed and has no Apple notarization. If macOS blocks it, review [Apple’s app safety guidance](https://support.apple.com/en-us/102445) before deciding whether to open it.
 3. With the built-in wallpaper active, **left-click an empty spot on your main desktop**. Minazuki turns red. Click again to return to monochrome. A single trackpad click works too.
 4. Close settings to leave Minazuki running. Use the half-circle menu bar icon to reopen settings, switch colors, pause or quit.
 
@@ -19,8 +34,8 @@ Finder keeps the original click. macOS may also reveal your desktop, depending o
 
 On Windows 11 x64, give each mode a different wallpaper or use one scene that changes color. Minazuki reads your power settings without changing power plans, fan speeds or performance limits.
 
-1. Download [Minazuki-Setup.exe](https://github.com/sethun-r/Minazuki/releases/download/v2.1.0/Minazuki-Setup.exe) or run the installer in the Windows package. The installer is unsigned.
-2. Install v2.1.0 directly over the previous version to keep your settings and wallpaper library. If v1.1 shows only a tray icon, the installer can close that copy. Uninstalling first removes imported copies.
+1. Download [Minazuki-Setup.exe](https://github.com/sethun-r/Minazuki/releases/download/v2.2.0/Minazuki-Setup.exe) or run the installer in the Windows package. The installer is unsigned.
+2. Install v2.2.0 directly over the previous version to keep your settings and wallpaper library. If v1.1 shows only a tray icon, the installer can close that copy. Uninstalling first removes imported copies.
 3. In **Power sync → Laptop brand**, check the suggested brand or select your own. Start with **Detection → Automatic**.
 4. Open **Wallpapers → Add wallpaper**. Select an import, then choose **Use for all modes** or assign it to individual modes.
 5. Close settings to leave the wallpaper running. The tray menu includes pause, restart and exit.
@@ -55,7 +70,7 @@ Web, image and video imports still use WebView2. They can start without loading 
 
 ## Cosmo Media Player Pro v1.02 on Windows
 
-1. Open Minazuki v2.1.0.
+1. Open Minazuki v2.2.0.
 2. Choose **Wallpapers → Add wallpaper**, select the original [Cosmo Media Player Pro v1.02 ZIP](https://www.desktophut.com/cosmo-media-player-pro-v102-live-wallpaper-0ezf) and select **Use for all modes**. The wallpaper is a separate download. Existing unmodified imports are recognized when Minazuki starts.
 3. Play music in an app that appears in Windows media controls. **Windows media** is on by default for this package. The wallpaper shows song details, album art and playback progress when the player provides them. The equalizer reacts to audio on the default Windows playback device. Use your music app to control playback.
 4. Click the gear in the wallpaper to customize its appearance. The preview and desktop share these settings. Keep **Mouse interaction** on to use the gear.
@@ -77,7 +92,7 @@ To check input, import [Mouse-Test.web](examples/Mouse-Test.web) and try the pre
 
 Use a self-contained HTML file or ZIP with the web page and its local assets. A `.web` file can contain either format. Web wallpapers run in isolated frames with no direct network access. Cosmo’s optional lyrics lookup runs through Minazuki. Projects that depend on online resources, proprietary engine APIs or executable plugins may need changes.
 
-The app also supports MP4, M4V, WebM, GIF, WebP, PNG, APNG and JPEG. Codec availability depends on Windows and WebView2.
+The app also supports MP4, M4V, WebM, GIF, WebP, PNG, APNG and JPEG. Codec availability depends on the platform and its web engine.
 
 ## Build and test
 

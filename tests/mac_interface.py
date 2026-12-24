@@ -69,6 +69,27 @@ with sync_playwright() as pw:
     assert page.is_checked('#mouseInteraction')
     page.click('#mouseInteraction')
     assert page.evaluate('received.at(-1)')==dict(type='paper',key='mouseInteraction',value=False,id='a'*32)
+    page.click('[data-tab=art]')
+    assert page.inner_text('#liveName')=='Test'
+    assert page.is_hidden('#sliders') and page.is_visible('#art #mouseInteraction')
+    assert page.is_hidden('#try') and page.is_hidden('#rate')
+    page.focus('#hue')
+    page.keyboard.press('ArrowLeft')
+    assert page.evaluate('received.at(-1)')==dict(type='paper',key='hue',value=-1,id='a'*32)
+    page.click('#reset')
+    assert page.evaluate('received.at(-1)')==dict(type='paper',key='resetAppearance',value='',id='a'*32)
+    page.evaluate("""()=>{
+       model.prefs.papers.push({...model.prefs.papers[0],id:'b'.repeat(32),name:'Video',kind:'video',
+          contrast:125,Url:'minazuki://'+'b'.repeat(32)+'.paper.example/index.mp4'});
+       model.prefs.active='b'.repeat(32);publish();
+    }""")
+    assert page.inner_text('#liveName')=='Video'
+    assert page.is_visible('#rate') and page.input_value('#contrast')=='125' and page.is_hidden('#mouseInteraction')
+    page.click('[data-tab=papers]')
+    page.click('[data-id=""]')
+    page.click('[data-tab=art]')
+    assert page.inner_text('#liveName')=='Video'
+    page.click('[data-tab=papers]')
     page.click('[data-id=""]')
     page.click('#apply')
     assert page.evaluate('received.at(-1)')==dict(type='apply',id='')

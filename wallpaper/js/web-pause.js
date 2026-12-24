@@ -52,6 +52,26 @@
  // the containing window for the boolean pause signal.
  const localParent=event=>event.source===parent && (location.protocol==='minazuki:'
    ? (event.origin==='null'||event.origin==='minazuki://app') : event.origin==='https://minazuki.example');
+ // Property updates go only from the trusted player to this import.
+ // The app never interprets a project label, condition or value as code.
+ window.addEventListener('message',event=>{
+  if(!localParent(event)||!event.data?.minazukiProperties)return;
+  const entries=Object.entries(event.data.minazukiProperties);
+  const engine=window.wallpaperPropertyListener;
+  const lively=window.livelyPropertyListener;
+  try{
+   if(typeof lively==='function'&&(event.data.lively||!engine?.applyUserProperties)){
+    for(const [key,value] of entries)lively(key,value);
+   }else if(typeof engine?.applyUserProperties==='function'){
+    const payload=Object.fromEntries(entries.map(([key,value])=>{
+     if(typeof value==='string'&&/^#[a-f0-9]{6}$/i.test(value))
+      value=[1,3,5].map(i=>parseInt(value.slice(i,i+2),16)/255).join(' ');
+     return [key,{value}];
+    }));
+    engine.applyUserProperties(payload);
+   }
+  }catch(e){console.warn('The wallpaper rejected an appearance setting.',e.message);}
+ });
  const request=window.requestAnimationFrame.bind(window);
  const queue=new Map();
  let paused=false;

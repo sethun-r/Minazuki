@@ -94,6 +94,11 @@
             if (self.testing) NSLog(@"Wallpaper painted. %@",body[@"message"]);
         }
         else if ([op isEqual:@"error"]||[op isEqual:@"mediaError"]) {
+            if ([op isEqual:@"mediaError"] && [body[@"key"] isEqual:self.state[@"prefs"][@"active"]]) {
+                // The player already fell back to Minazuki. Keep the editor
+                // and desktop click handling on the wallpaper now visible.
+                [self accept:core(@{@"op":@"apply",@"id":@""})];
+            }
             self.notice=[op isEqual:@"mediaError"]?@"This wallpaper could not play. Try an H.264 MP4 or an offline HTML project.":body[@"message"];
             NSLog(@"Minazuki scene error. %@",self.notice);
         }else if (![op isEqual:@"mediaReady"])return;

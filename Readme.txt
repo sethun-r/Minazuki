@@ -1,4 +1,4 @@
-MINAZUKI 2.1.0   /   Windows 11 x64
+MINAZUKI 2.2.0   /   Windows 11 x64
 
 INSTALL OR UPDATE
 1. Extract the ZIP. Open Minazuki-Setup.exe and finish setup.
@@ -97,7 +97,15 @@ renderer use WebView2. Memory usage depends on the wallpaper and driver.
 
 EDIT
 Open Minazuki from the tray, the desktop shortcut or the Start menu.
-Appearance changes take effect immediately and save automatically.
+Appearance follows the live wallpaper when you change power modes. Its
+name appears above the controls. Adjust brightness, contrast, saturation,
+hue, blur and zoom for any import. Compatible web projects also have their
+own controls. Videos support speed and fit, and images support fit.
+Each library entry keeps its own edits when you switch or restart.
+Reset affects the appearance of this item only. Your mouse, media and
+power settings stay in place.
+
+For built-in Minazuki, use the Motion, ASCII and Effects controls.
 Animation speed controls motion. Transition speed controls the change of
 color. At 100%, red opens in 3.5 seconds and fades out in 2.5 seconds.
 At 200%, each transition takes half as long. Double-click a slider to reset.

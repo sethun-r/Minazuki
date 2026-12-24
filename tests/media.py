@@ -99,7 +99,13 @@ with sync_playwright() as pw:
     send(web,paused=True);page.wait_for_timeout(200)
     pos=frame.evaluate('t')
     page.wait_for_timeout(250);assert frame.evaluate('t')==pos
-    send(web);page.wait_for_timeout(250);assert frame.evaluate('t')>pos
+    send(web)
+    # Wait for an actual resumed frame, including on software WebGL.
+    check(frame,"old=>t>old",arg=pos)
+    send(dict(web,properties={'speed':148,'particles':35}))
+    check(frame,'opts.speed===148 && opts.particles===35')
+    assert frame==page.frames[-1]
+    print('Web project settings applied to the existing desktop frame.')
     print('Animated images and original HTML ZIP rendered. Web pause and resume passed.',flush=True)
     send(gif);send(video);send(None,red=True);page.wait_for_timeout(650)
     assert page.locator('.mediaLayer').count()==0 and page.locator('canvas').is_visible()
@@ -124,5 +130,40 @@ with sync_playwright() as pw:
     page.click('#collection button:nth-child(3)');page.click('#remove')
     assert page.evaluate("events.at(-1).type==='remove'&&events.at(-1).value")==web['id']
     print('Library actions passed.')
+    # Selecting a card for inspection must never divert Appearance away
+    # from the active power mode, even if a new import is being previewed.
+    spec.update(activeId=video['id'],style=video['name'])
+    page.evaluate('x=>emit(x)',spec)
+    page.click('[data-tab=art]')
+    assert page.inner_text('#liveName')==video['name']
+    assert page.is_hidden('#sliders') and page.is_visible('#art #rate')
+    check(page,"document.querySelectorAll('.mediaLayer').length===1 && document.querySelector('video')?.parentNode.style.opacity==='1' && document.querySelector('video').currentTime>0.02")
+    page.evaluate("window.previewVideo=document.querySelector('video')")
+    page.focus('#contrast');page.keyboard.press('ArrowRight')
+    assert page.evaluate("events.at(-1)")==dict(type='paper',key='contrast',value='101',message=video['id'])
+    assert page.evaluate("previewVideo===document.querySelector('video')&&previewVideo.parentNode.style.filter.includes('contrast(1.01)')")
+    page.click('#reset')
+    assert page.evaluate("events.at(-1).key==='resetAppearance'&&events.at(-1).message") == video['id']
+    controls=json.loads((folder/'controls.json').read_text())
+    spec.update(activeId=web['id'],style=web['name'],mode='Turbo',liveControls=controls[web['id']])
+    page.evaluate('x=>emit(x)',spec)
+    assert page.is_hidden('#rate') and page.is_hidden('#fit') and page.is_visible('#mouseInteraction')
+    assert page.inner_text('#liveName')==web['name']
+    assert page.is_visible('#property-speed')
+    page.focus('#property-speed')
+    page.keyboard.press('ArrowRight')
+    assert page.evaluate("events.at(-1)")==dict(type='paper',key='property:speed',value='101',message=web['id'])
+    check(page,'document.querySelectorAll("iframe").length===1 && document.querySelector("iframe").style.pointerEvents==="auto"')
+    check(page.frames[-1],"typeof opts!=='undefined'&&opts.speed===101")
+    if os.environ.get('SHOTS'):page.screenshot(path=os.path.join(os.environ['SHOTS'],'live-web.png'))
+    spec['options']['papers'].append(gif)
+    spec.update(activeId=gif['id'],liveControls=[])
+    page.evaluate('x=>emit(x)',spec)
+    assert page.is_hidden('#rate') and page.is_visible('#fit') and page.is_hidden('#property-speed')
+    assert page.input_value('#contrast')=='100'
+    spec.update(activeId='')
+    page.evaluate('x=>emit(x)',spec)
+    assert page.is_visible('#speed') and page.is_hidden('#contrast') and page.inner_text('#liveName')=='Minazuki'
+    print('Live Windows Appearance tracked video, web, image and built-in switches.')
     assert not errors,errors
     browser.close()

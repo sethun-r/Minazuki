@@ -8,6 +8,12 @@ fn main() -> anyhow::Result<()> {
         .map(|p| store.import(&p))
         .collect::<anyhow::Result<Vec<_>>>()?;
     fs::write(store.0.join("catalog.json"), serde_json::to_vec(&catalog)?)?;
+    let controls: std::collections::BTreeMap<_, _> =
+        catalog.iter().map(|p| (&p.id, &p.controls)).collect();
+    fs::write(
+        store.0.join("controls.json"),
+        serde_json::to_vec(&controls)?,
+    )?;
     let mut route = Route::default();
     for (held, x, y) in [
         (false, 120, 150),

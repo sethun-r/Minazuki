@@ -31,6 +31,7 @@ fn exercise(root: &Path) -> Result<()> {
  <main style="position:fixed;inset:0;user-select:none;background:#235">Drag and click</main>
  <script>
  const send = value => parent.postMessage(value, 'https://minazuki.example');
+ window.wallpaperPropertyListener={applyUserProperties:p=>send(p.stars?.value===8?'stars':'bad setting')};
  const target=document.querySelector('main');
  target.onpointerdown=e=>{target.setPointerCapture(e.pointerId);send('down')};
  target.onpointermove=e=>{if(e.isTrusted&&e.buttons===1)send('drag')};
@@ -41,7 +42,14 @@ fn exercise(root: &Path) -> Result<()> {
  }).catch(()=>send('fetch failed'));
  </script></body></html>"#,
     )?;
-    let paper = store.import(&file)?;
+    let mut paper = store.import(&file)?;
+    fs::write(
+        store.0.join(&paper.id).join("project.json"),
+        r#"{"general":{"properties":{"stars":{"type":"slider","value":2,"min":0,"max":10}}}}"#,
+    )?;
+    store.load_controls(&mut paper);
+    assert!(paper.set("property:stars", "8"));
+    let mut styled = false;
     let _tray = Tray::new()?;
     let window = Window::settings()?;
     let env = environment(&root.join("profile"))?;
@@ -97,6 +105,7 @@ fn exercise(root: &Path) -> Result<()> {
                     sent = true;
                 }
                 "check" if matches!(c.key.as_str(), "down" | "up" | "drag-end") => (),
+                "check" if c.key == "stars" => styled = true,
                 "check" if c.key == "drag" => dragged = true,
                 "check" if c.key == "range" => ranged = true,
                 "check" if c.key == "click" => clicked = true,
@@ -106,12 +115,12 @@ fn exercise(root: &Path) -> Result<()> {
                 _ => (),
             }
         }
-        if clicked && ranged && dragged {
+        if clicked && ranged && dragged && styled {
             return Ok(());
         }
         page.dispatch(&mut input);
     }
     anyhow::bail!(
-        "Timed out waiting for WebView2. Sent = {sent}, range = {ranged}, click = {clicked}, drag = {dragged}"
+        "Timed out waiting for WebView2. Sent = {sent}, range = {ranged}, click = {clicked}, drag = {dragged}, appearance = {styled}"
     )
 }

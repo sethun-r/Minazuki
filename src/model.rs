@@ -119,6 +119,7 @@ impl Options {
         o.papers
             .retain_mut(|p| p.normalize() && seen.insert(p.id.clone()) && seen.len() <= 500);
         for p in &mut o.papers {
+            store.load_controls(p);
             p.cosmo = store.is_cosmo(p)
         }
         for id in [
@@ -145,6 +146,10 @@ impl Options {
         let temp = path.with_extension("json.tmp");
         let mut f = fs::File::create(&temp)?;
         serde_json::to_writer(&mut f, self)?;
+        ensure!(
+            f.metadata()?.len() <= 4 * 1024 * 1024,
+            "Settings file too large"
+        );
         f.sync_all()?;
         drop(f);
         fs::rename(&temp, path)?;

@@ -1,0 +1,72 @@
+name: Publish Windows and macOS
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  publish:
+    if: github.repository == 'sethun-r/Minazuki' && startsWith(github.event.head_commit.message, 'Release Minazuki v2.2.0')
+    permissions:
+      actions: read
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Verify the exact tested commit and publish both downloads together
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag=v2.2.0
+          repo="repos/$GH_REPO"
+          test "$(gh api "$repo/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          # Both candidates were built from this same commit before promotion.
+          tested_run() {
+            path="$repo/actions/workflows/$1.yml/runs"
+            query="branch=wallpaper-appearance&event=push&status=success&head_sha=$GITHUB_SHA"
+            gh api "$path?$query" | jq -er --arg sha "$GITHUB_SHA" --arg repo "$GH_REPO" '
+              [.workflow_runs[] | select(.head_sha==$sha and .head_repository.full_name==$repo and
+                .head_branch=="wallpaper-appearance" and .event=="push" and .conclusion=="success")][0].id'
+          }
+          mac=$(tested_run macos)
+          windows=$(tested_run windows)
+          echo "Mac run $mac and Windows run $windows"
+          gh api "$repo/actions/runs/$mac/jobs" | jq -e '
+            [.jobs[] | select(.conclusion=="success") | .name] |
+            contains(["Build the universal app and test on Intel","Test the packaged app on arm64","Test the packaged app on x86_64"])'
+          gh api "$repo/actions/runs/$windows/jobs" | jq -e '
+            any(.jobs[]; .name=="windows" and .conclusion=="success")'
+          gh run download "$mac" --repo "$GH_REPO" --name Minazuki-macOS
+          gh run download "$windows" --repo "$GH_REPO" --name Minazuki-x64
+          sha256sum -c SHA256SUMS.txt
+          sha256sum -c Minazuki-macOS-SHA256.txt
+          files=(Minazuki-Setup.exe Minazuki-Windows-x64.zip SHA256SUMS.txt Minazuki-macOS-Universal.zip Minazuki-macOS-SHA256.txt)
+          sha256sum "${files[@]}"
+          cat > notes.md <<'NOTES'
+          ## Edit your live wallpaper
+
+          Open **Appearance** to see the name and controls of the wallpaper currently on your desktop. Changes appear in the preview and on your desktop as you edit. Each library item keeps its own settings across switches and restarts.
+
+          - Adjust brightness, contrast, saturation, hue, blur and zoom for imported wallpapers. Change screen fit for pictures and videos, or playback speed for videos.
+          - Compatible web projects also show their own sliders, switches, color pickers and lists under **Wallpaper controls**. You can still use interactive controls in the preview.
+          - **Reset** restores only the current wallpaper's appearance. Your other wallpapers, mouse permissions and media preferences stay as you set them.
+          - On Windows, Appearance follows the active power mode. The Mac version keeps click-to-switch colors for the built-in scene.
+
+          ## Install or update
+
+          **Windows 11 x64** • Run **Minazuki-Setup.exe** over the current installation. Uninstalling first removes your local library. The installer is unsigned. The Windows ZIP also includes the source and instructions.
+
+          **macOS 13 or later** • Download **Minazuki-macOS-Universal.zip**, quit the old app and replace Minazuki.app in Applications. The same download works on Apple Silicon and Intel. The app is ad-hoc signed without Apple notarization. Review [Apple's app safety guidance](https://support.apple.com/en-us/102445) if macOS blocks it.
+
+          Minazuki saves settings on each computer. A web wallpaper must support the corresponding property callbacks for its project controls to take effect. Cosmo's Windows media integration remains Windows-only.
+          NOTES
+          printf '\n[Windows tests](https://github.com/%s/actions/runs/%s) · [Mac tests](https://github.com/%s/actions/runs/%s)\n' "$GH_REPO" "$windows" "$GH_REPO" "$mac" >>notes.md
+          test "$(gh api "$repo/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          gh release create "$tag" "${files[@]}" --latest --target "$GITHUB_SHA" --title "Minazuki v2.2.0" --notes-file notes.md
+          gh release download "$tag" --dir uploaded
+          for file in "${files[@]}"; do cmp "$file" "uploaded/$file"; done
+          test "$(gh api "$repo/commits/$tag" --jq .sha)" = "$GITHUB_SHA"
+          test "$(gh api "$repo/releases/latest" --jq .tag_name)" = "$tag"
+          gh api "$repo/releases/tags/$tag" --jq '{html_url,tag_name,draft,prerelease,files:[.assets[]|{name,digest,browser_download_url}]}'

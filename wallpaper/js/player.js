@@ -93,9 +93,28 @@ function update(layer){
  if(!p||p.id!==layer.id)return;
  const paused=!!latest.paused;
  setInput(layer,layer===live && layer.ready && !paused && p.mouseInteraction!==false);
- layer.frame.style.filter=(p.colors?(latest.red?'grayscale(1) sepia(1) saturate(8) hue-rotate(310deg) ':'grayscale(1) '):'')+'brightness('+(p.brightness/100)+')';
+ const filters=[];
+ if(p.colors)filters.push(latest.red?'grayscale(1) sepia(1) saturate(8) hue-rotate(310deg)':'grayscale(1)');
+ if(p.brightness!=null&&p.brightness!==100)filters.push('brightness('+(p.brightness/100)+')');
+ if(p.contrast!=null&&p.contrast!==100)filters.push('contrast('+(p.contrast/100)+')');
+ if(p.saturation!=null&&p.saturation!==100)filters.push('saturate('+(p.saturation/100)+')');
+ if(p.hue)filters.push('hue-rotate('+p.hue+'deg)');
+ if(p.blur)filters.push('blur('+p.blur+'px)');
+ layer.frame.style.filter=filters.join(' ')||'none';
+ el.style.transform=p.zoom>100?'scale('+(p.zoom/100)+')':'none';
  if(layer.kind==='web'){
-  if(layer.ready && el.contentWindow)el.contentWindow.postMessage({minazukiPause:paused},mac?'*':new URL(p.Url).origin);
+  if(layer.ready && el.contentWindow){
+   const target=mac?'*':new URL(p.Url).origin;
+   el.contentWindow.postMessage({minazukiPause:paused},target);
+   // Send just the changed fields. A brightness edit must not override
+   // choices made in the wallpaper's own controls or reload the iframe.
+   const diff=Object.fromEntries(Object.entries(p.properties||{}).filter(
+      ([key,value])=>layer.applied?.[key]!==value));
+   if(Object.keys(diff).length){
+    el.contentWindow.postMessage({minazukiProperties:diff,lively:!!p.lively},target);
+    layer.applied={...p.properties};
+   }
+  }
   return;
  }
  el.style.objectFit=p.fit;
@@ -155,7 +174,7 @@ function configure(msg){
  const frame=document.createElement('div');
  frame.className='mediaLayer';
  frame.inert=true;
- frame.style.cssText='position:absolute;inset:0;overflow:hidden;pointer-events:none;background:black;opacity:0;transition:opacity .36s ease,filter .7s ease';
+ frame.style.cssText='position:absolute;inset:0;overflow:hidden;pointer-events:none;background:black;opacity:0;transition:opacity .36s ease';
  const el=document.createElement(p.kind==='video'?'video':p.kind==='web'?'iframe':'img');
  el.style.cssText='width:100%;height:100%;display:block;pointer-events:none;border:0;object-fit:cover';
  const layer=pending={id,url,origin:new URL(url).origin,frame,node:el,kind:p.kind,ready:false,playing:false};

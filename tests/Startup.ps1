@@ -45,11 +45,11 @@ function Test-SettingsWindow([switch]$FromTray) {
             if ($lastTitle -ne $title) { Write-Host "SMOKE Window '$title'"; $lastTitle = $title }
             $output = (Get-AppLog).Substring($prior)
             if ($output -match 'Exception|Settings error|Could not read settings|Minazuki stopped') { throw 'Startup error in app.log' }
-            if ($title -like '*Wallpaper settings*' -and $output -match 'Settings ready\. Minazuki 2\.1\.0' -and $process.Responding) { break }
+            if ($title -like '*Wallpaper settings*' -and $output -match 'Settings ready\. Minazuki 2\.2\.0' -and $process.Responding) { break }
         } while ((Get-Date) -lt $limit)
         Start-Sleep -Seconds 2
         $process.Refresh()
-        if ($process.HasExited -or $process.MainWindowTitle -notlike '*Wallpaper settings*' -or !$process.Responding -or $output -notmatch 'Settings ready\. Minazuki 2\.1\.0') {
+        if ($process.HasExited -or $process.MainWindowTitle -notlike '*Wallpaper settings*' -or !$process.Responding -or $output -notmatch 'Settings ready\. Minazuki 2\.2\.0') {
             throw 'No responsive wallpaper settings window'
         }
         Write-Host "SMOKE $output"
@@ -93,27 +93,27 @@ $legacyDir = Join-Path $env:RUNNER_TEMP 'Minazuki-v2'
 New-Item -ItemType Directory -Path $legacyDir -Force | Out-Null
 $legacy = Join-Path $legacyDir 'Minazuki-Setup.exe'
 $ProgressPreference = 'SilentlyContinue'
-Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/sethun-r/Minazuki/releases/download/v2.0.0/Minazuki-Setup.exe' -OutFile $legacy
-if ((Get-FileHash $legacy).Hash -ne '42d0d2830451ed7cf5029830f7adfab12de48d33a3cc0e56a77197a33ab65214') { throw 'Unexpected v2.0.0 fixture' }
+Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/sethun-r/Minazuki/releases/download/v2.1.0/Minazuki-Setup.exe' -OutFile $legacy
+if ((Get-FileHash $legacy).Hash -ne 'faf755978f6cb1dbe1f0cbbc74c4b46b6b622b0a09e22e7210870e80e655adc7') { throw 'Unexpected v2.1.0 fixture' }
 Install-PackageUnderTest $legacy
 $old = Start-Process -FilePath $exe -PassThru
 $limit = (Get-Date).AddSeconds(30)
 while ((Get-AppLog) -notmatch 'Settings ready' -and (Get-Date) -lt $limit) { Start-Sleep -Milliseconds 400 }
-if ($old.HasExited -or (Get-AppLog) -notmatch 'Settings ready') { throw 'Could not start v2.0.0' }
-Write-Host 'SMOKE Started v2.0.0 before live upgrade.'
+if ($old.HasExited -or (Get-AppLog) -notmatch 'Settings ready') { throw 'Could not start v2.1.0' }
+Write-Host 'SMOKE Started v2.1.0 before live upgrade.'
 
 # Exercise file preservation and the installer's existing-instance shutdown.
 $id = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
 $paper = Join-Path $profileDir "Wallpapers\$id\index.html"
 New-Item -Type Directory -Force -Path (Split-Path $paper) | Out-Null
 Set-Content $paper '<!doctype html><title>Local wallpaper</title>' -Encoding UTF8
-@{papers=@(@{id=$id;name='Kept';entry='index.html';mouseInteraction=$false});silentPaper=$id;turboPaper=$id;performancePaper=$id} |
+@{papers=@(@{id=$id;name='Kept';entry='index.html';mouseInteraction=$false;brightness=81});silentPaper=$id;turboPaper=$id;performancePaper=$id} |
     ConvertTo-Json -Depth 4 | Set-Content $settings -Encoding UTF8
 $hash = (Get-FileHash $settings).Hash
 $paperHash = (Get-FileHash $paper).Hash
 Install-PackageUnderTest $installer
 if (!$old.WaitForExit(5000)) { throw 'The previous process did not exit' }
-if ((Get-Item $exe).VersionInfo.ProductVersion -ne '2.1.0') { throw 'Wrong Rust version' }
+if ((Get-Item $exe).VersionInfo.ProductVersion -ne '2.2.0') { throw 'Wrong Rust version' }
 foreach ($oldFile in 'NAudio.Core.dll','NAudio.Wasapi.dll','Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll','Minazuki.exe.config','runtimes\win-x64\native\WebView2Loader.dll') {
     if (Test-Path (Join-Path $dir $oldFile)) { throw "Left a v1 dependency on disk. $oldFile" }
 }

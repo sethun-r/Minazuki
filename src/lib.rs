@@ -4,3 +4,4 @@ pub mod brand;
 pub mod catalog;
 pub mod model;
 pub mod mouse;
+pub mod properties;

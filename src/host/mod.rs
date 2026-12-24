@@ -656,7 +656,8 @@ impl App {
         self.sync_desktop(imported);
         let o = &self.options;
         let p = o.active(self.last_mode).filter(|_| !self.missing);
-        let active = p.map_or("", |p| p.id.as_str());
+        let live = p.filter(|_| !self.broken);
+        let active = live.map_or("", |p| p.id.as_str());
         let style = p.filter(|_| !self.broken).map_or_else(
             || {
                 if self.red {
@@ -710,7 +711,7 @@ impl App {
         if let Some((page, window)) = &mut self.ui {
             if page.ready {
                 page.update(json!({"type":"status","options":o,"profiles":PROFILES,"importing":self.imports.is_some(),"importNumber":self.import_number,
-     "recent":self.recent,"activeId":active,"red":self.red,"paused":self.paused,"full":self.full,"startup":self.startup,
+     "recent":self.recent,"activeId":active,"liveControls":live.map(|p|&p.controls),"red":self.red,"paused":self.paused,"full":self.full,"startup":self.startup,
      "source":source,"notice":self.notice,"status":status,"saveState":self.save_state,"mode":mode,"style":style,
      "plan":self.reading.plan,"planId":self.reading.plan_id,"firmware":self.reading.firmware,"overlay":self.reading.windows_label(),
      "layout":layout,"renderer":renderer,"canLearn":!self.reading.key().is_empty()}).to_string());

@@ -23,17 +23,24 @@
         [self importFile:file];
         [self later:2.5 perform:^{
             [self check:self.scene script:@"window.loaded===true && document.querySelector('iframe')?.style.pointerEvents==='auto'" then:^{
-                [self check:self.ui script:@"document.querySelector('#mouseInteraction').click();true" then:^{
-                    [self later:0.5 perform:^{
-                        [self check:self.scene script:@"document.querySelector('iframe')?.style.pointerEvents==='none'" then:^{
+                NSString *edit=@"document.querySelector('[data-tab=art]').click();"
+                  "document.querySelector('#mouseInteraction').click();"
+                  "(()=>{const slider=document.getElementById('contrast');slider.value=127;"
+                  "slider.dispatchEvent(new Event('input'));return document.getElementById('liveName').textContent==='Smoke'"
+                  "&&document.getElementById('sliders').hidden&&!!document.querySelector('#art #mouseInteraction')})()";
+                [self check:self.ui script:edit then:^{
+                    [self later:1 perform:^{
+                        [self check:self.scene script:@"document.querySelector('iframe')?.style.pointerEvents==='none'&&document.querySelector('.mediaLayer').style.filter.includes('contrast(1.27)')" then:^{
                             NSLog(@"MAC PASS. Real WebKit import and mouse interaction switch.");
                             [self.settings close];
                             if(self.ui || self.settings) [self failTest:@"Settings remained open"];
                             [self show:nil];
                             [self later:2 perform:^{
                                 if(!self.uiReady || !self.settings.visible)[self failTest:@"Could not reopen settings"];
-                                NSLog(@"MAC PASS. Menu bar close and reopen.");
-                                [NSApp terminate:nil];
+                                [self check:self.ui script:@"document.querySelector('[data-tab=art]').click();document.getElementById('contrast').value==='127'&&!document.getElementById('mouseInteraction').checked" then:^{
+                                    NSLog(@"MAC PASS. Live appearance reached the desktop and survived reopening settings.");
+                                    [NSApp terminate:nil];
+                                }];
                             }];
                         }];
                     }];

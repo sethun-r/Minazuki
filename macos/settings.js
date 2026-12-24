@@ -3,11 +3,11 @@
 const $=key=>document.getElementById(key), host=window.chrome?.webview;
 const post=(type,values={})=>host?.postMessage({type,...values});
 const builtin={id:'',name:'Minazuki',kind:'built-in'};
-let prefs, paused=false, selected='', tab='papers', stamp='', sampleRed=false;
+let prefs, liveControls, paused=false, selected='', tab='papers', stamp='', sampleRed=false;
 const byId=id=>prefs.papers.find(p=>p.id===id);
 const current=()=>byId(selected);
 function preview(){
- const paper=tab==='art'?null:current();
+ const paper=current();
  const red=prefs.active?sampleRed:prefs.red;
  $('try').hidden=$('switch').hidden=!!paper;
  $('try').disabled=$('switch').disabled=paused;
@@ -21,7 +21,14 @@ function flip(){
  else{sampleRed=!sampleRed;preview();}
 }
 $('try').onclick=$('switch').onclick=flip;
-function option(key,value){post('paper',{key,value,id:selected});}
+function option(key,value){
+ const p=current();
+ if(!p)return;
+ if(key.startsWith('property:'))(p.properties??={})[key.slice(9)]=JSON.parse(value);
+ else if(key!=='resetAppearance')p[key]=value;
+ post('paper',{key,value,id:p.id});
+ preview();
+}
 const ranges={};
 function slider(container,key,label,lo,hi,unit,defaultValue,media=false){
  const row=document.createElement('div'); row.className='slider';
@@ -56,7 +63,9 @@ for(const [name,items] of [
 }
 slider($('media'),'brightness','Brightness',10,180,'%',100,true);
 slider($('media'),'rate','Playback speed',25,300,'%',100,true);
+const appearance=window.appearanceEditor($('custom'),$('brightness'),option);
 function library(){
+ if(tab==='art')selected=prefs.active;
  const items=[builtin,...prefs.papers];
  const next=JSON.stringify(items.map(x=>[x.id,x.name,x.kind]));
  if(next!==stamp){
@@ -83,6 +92,7 @@ function library(){
  $('apply').disabled=selected===prefs.active;
  $('custom').hidden=$('remove').hidden=!paper;
  $('originalHint').hidden=!!paper;
+ appearance.render(tab==='art',paper,liveControls);
  if(!paper)return;
  $('fitRow').hidden=paper.kind==='web';
  $('mouseRow').hidden=paper.kind!=='web';
@@ -97,7 +107,7 @@ function render(data){
  if(!prefs || prefs.active!==data.prefs.active) {
   selected=data.prefs.active;sampleRed=data.prefs.red;
  }
- prefs=data.prefs; paused=data.paused;
+ prefs=data.prefs; paused=data.paused;liveControls=data.liveControls;
  if(!current())selected='';
  const active=byId(prefs.active);
  $('state').textContent=paused?'Paused':data.running?'Running':'Starting';
@@ -124,9 +134,16 @@ for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>{
   t.setAttribute('aria-pressed',String(t===b));
   $(t.dataset.tab).hidden=t!==b;
  }
- $('reset').hidden=tab!=='art';preview();
+ $('reset').hidden=tab!=='art';
+ if(prefs){library();preview();}
+ document.querySelector('.right').scrollTop=0;
 };
-for(const key of ['pause','reset','dismiss'])$(key).onclick=()=>post(key);
+$('reset').onclick=()=>{
+ if(tab!=='art')return;
+ if(current())option('resetAppearance','');
+ else post('reset');
+};
+for(const key of ['pause','dismiss'])$(key).onclick=()=>post(key);
 $('add').onclick=()=>post('pick');
 $('apply').onclick=()=>post('apply',{id:selected});
 $('remove').onclick=()=>post('remove',{id:selected});

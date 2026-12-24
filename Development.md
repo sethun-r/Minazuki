@@ -1,4 +1,4 @@
-# Minazuki 2.1.0 development
+# Minazuki 2.2.0 development
 
 ## Build and test on macOS
 
@@ -20,7 +20,7 @@ The Mac bundle prepends `macos/canvas.js` to the shared renderer. WebKit uses We
 
 Run `python tests/mac_interface.py` with Chromium and Playwright to test settings and simulate a failed graphics context. The native smoke test uses an isolated temporary library and a nonpersistent web data store. It sends test clicks through the controller, reads the rendered pixels, checks a local .web import and reopens settings. It never injects clicks into another app. For a physical check, press and release on an empty desktop area, then test drag selection, a foreground window and the menu bar color switch. Test the click setting after quitting and relaunching.
 
-The Mac workflow combines both CPU architectures, ad-hoc signs the bundle and tests it on Apple Silicon and Intel before publishing the ZIP. The v2.1.0 tag predates the Mac port, so the release notes link to the Mac build's exact source commit.
+The Mac workflow combines both CPU architectures, ad-hoc signs the bundle and tests it on Apple Silicon and Intel before publishing the ZIP. The release workflow verifies successful Windows and Mac runs for the same commit, publishes their original artifacts together and compares the downloads byte for byte.
 
 ## Build the Windows application
 
@@ -32,6 +32,12 @@ Build.cmd
 ~~~
 
 The build runs the Rust tests and compiles the native application using Cargo.lock. It copies the application, web files and notices into **target\payload**. Run **target\payload\Minazuki.exe** to try it. Exit any running instance from the tray first. With NSIS installed, the build also creates **Minazuki-Setup.exe** in the project root. The installer is a release asset. It is excluded from version control.
+
+## Per-wallpaper appearance
+
+The built-in scene uses its own slider map. Each imported Paper stores its own adjustments and validated web property overrides. On import and reload, src/properties.rs reads a bounded local project manifest. The UI shows the live item's metadata using text nodes. It supports numeric sliders, boolean switches, color pickers and dropdowns. It skips external files, unsupported types and layout markup. The app never executes manifest expressions.
+
+Both settings pages load ui/appearance.js. The controls follow the live ID, independently of the previous library selection. The shared player applies filters without recreating the media element. The web bridge forwards changed project properties only to the wallpaper's frame. The app does not import arbitrary preferences from an embedded web page.
 
 ## Architecture
 
@@ -51,7 +57,7 @@ The build runs the Rust tests and compiles the native application using Cargo.lo
 
 Run **cargo test --locked** for portable tests of power mode selection, v1 settings, media timing, FFT, mouse routing, range parsing, imports and isolation. Windows builds additionally exercise the native COM stream and loopback sample formats.
 
-The Windows workflow installs the checksum-verified v2.0.0 installer from GitHub Releases on a clean hosted runner, opens settings, seeds a wallpaper library and upgrades the running application. It verifies that the installed app matches the build and that normal launch and a second launch after tray startup both reach a responsive settings page. It checks graceful shutdown and compares the settings and wallpaper hashes. The installer test is restricted to an isolated GitHub-hosted Windows runner.
+The Windows workflow installs the checksum-verified v2.1.0 installer from GitHub Releases on a clean hosted runner, opens settings, seeds a wallpaper library and upgrades the running application. It verifies that the installed app matches the build and that normal launch and a second launch after tray startup both reach a responsive settings page. It checks graceful shutdown and compares the settings and wallpaper hashes. The installer test is restricted to an isolated GitHub-hosted Windows runner.
 
 An additional Windows integration test opens the real wallpaper page in a WebView2 window with an isolated data folder. It imports a local .web file, verifies the contents of a byte-range response and dispatches a drag and click through the native Rust route. It does not replace the desktop. Run it on a Windows desktop with WebView2 installed.
 

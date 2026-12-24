@@ -98,6 +98,7 @@ impl Controller {
                 if !p.normalize() || !seen.insert(p.id.clone()) || seen.len() > 500 {
                     return false;
                 }
+                store.load_controls(p);
                 on_mac(p);
                 true
             });
@@ -119,11 +120,15 @@ impl Controller {
         })
     }
     fn status(&self) -> Value {
-        json!({"type":"status","prefs":self.prefs,"paused":self.paused})
+        let active = self.prefs.papers.iter().find(|p| p.id == self.prefs.active);
+        json!({"type":"status","prefs":self.prefs,"paused":self.paused,
+             "liveControls":active.map(|p|&p.controls)})
     }
     fn save(&self) -> Result<()> {
         let tmp = self.path.with_extension("json.tmp");
-        fs::write(&tmp, serde_json::to_vec(&self.prefs)?)?;
+        let bytes = serde_json::to_vec(&self.prefs)?;
+        ensure!(bytes.len() < 4 * 1024 * 1024, "Settings are too large");
+        fs::write(&tmp, bytes)?;
         fs::rename(tmp, &self.path)?;
         Ok(())
     }
@@ -233,6 +238,7 @@ impl Controller {
                     paper.normalize() && self.store.resolve(&paper.id, &paper.entry).is_some(),
                     "Invalid import"
                 );
+                self.store.load_controls(&mut paper);
                 on_mac(&mut paper);
                 p.active = paper.id.clone();
                 p.papers.push(paper)
@@ -254,7 +260,7 @@ impl Controller {
                     .find(|x| x.id == id)
                     .context("Unknown wallpaper")?;
                 ensure!(
-                    matches!(key, "brightness" | "rate" | "fit" | "mouseInteraction"),
+                    !matches!(key, "colors" | "music" | "onlineLyrics"),
                     "Unknown setting"
                 );
                 let value = msg["value"]
@@ -403,7 +409,23 @@ mod tests {
         assert!(app.resource("minazuki://app/../settings.json", "").is_err());
         app.command(&json!({"op":"paper","id":id,"key":"mouseInteraction","value":false}))
             .unwrap();
+        app.command(&json!({"op":"paper","id":id,"key":"contrast","value":146}))
+            .unwrap();
+        app.command(&json!({"op":"paper","id":id,"key":"brightness","value":84}))
+            .unwrap();
+        app.command(&json!({"op":"apply","id":""})).unwrap();
+        app.command(&json!({"op":"slider","key":"speed","value":138}))
+            .unwrap();
+        app.command(&json!({"op":"apply","id":id})).unwrap();
         let mut loaded = Controller::open(&root, root.join("web")).unwrap();
+        assert_eq!(loaded.prefs.papers[0].contrast, 146);
+        assert_eq!(loaded.prefs.papers[0].brightness, 84);
+        loaded
+            .command(&json!({"op":"paper","id":id,"key":"resetAppearance","value":""}))
+            .unwrap();
+        assert_eq!(loaded.prefs.papers[0].contrast, 100);
+        assert_eq!(loaded.prefs.papers[0].brightness, 100);
+        assert_eq!(loaded.prefs.sliders["speed"], 138);
         assert!(!loaded.prefs.papers[0].mouse_interaction);
         assert_eq!(loaded.prefs.active, id);
         assert!(loaded.prefs.red);

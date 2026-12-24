@@ -154,7 +154,6 @@ details .switchrow{margin-top:6px;color:#e2e2e6}
 .assignments .pair{min-height:38px}
 .assignments select{flex:1;max-width:66%;min-width:0;text-overflow:ellipsis}
 .mutedTip{font-size:12px;margin-top:9px}
-#appearanceHint{font-size:12px;margin-bottom:12px}
 #previewError{background:#18191ed9;border-radius:8px;padding:10px;text-align:center}
 #notice{max-width:min(85vw,560px);overflow-wrap:anywhere}
 @media(max-width:920px){nav{gap:14px}nav button[data-tab]{font-size:14px}.entry{padding:6px;gap:7px}}
@@ -184,3 +183,38 @@ details .switchrow{margin-top:6px;color:#e2e2e6}
 .segment{max-width:100%}
 .segment button{min-width:0;padding:5px 9px}
 @media(max-width:940px){.segment button{font-size:11px;padding:5px 7px}}
+
+.artIntro{display:flex;align-items:center;gap:10px}
+#liveName{font-weight:600;font-size:17px;letter-spacing:-.32px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.artKind{font-size:11px;line-height:18px;border-radius:5px;background:#302127;color:#ff9da3;padding:1px 7px;white-space:nowrap}
+.artHint{font-size:12px;margin:4px 0 14px}
+.importArt #mediaControls,.importArt #custom{display:flex;flex-direction:column}
+.importArt .slider,.importArt #mediaControls .slider{min-height:36px}
+.importArt #mediaLightValue,.importArt output{font-size:12px}
+.importArt .adjustments{margin-bottom:5px}
+.importArt #mediaControls>.slider:not(#rateRow),.importArt .adjustments,.importArt #media{order:-1}
+.importArt #mouseRow,.importArt #mouseHint,.importArt #musicControls{order:1}
+.importArt #mouseHint,.importArt #musicControls p{margin-bottom:6px}
+.importArt #fitRow{margin-bottom:6px}
+.importArt #mouseRow{border-top:1px solid var(--edge);padding-top:8px;margin-top:9px}
+.importArt #mediaControls .switchrow{min-height:36px}
+.projectOptions{margin-top:14px;border-top:1px solid var(--edge);padding-top:15px}
+.projectOptions h2{margin-bottom:7px}
+.projectOptions label{overflow-wrap:anywhere;cursor:pointer}
+.projectOptions .switchrow label{flex:1}
+.projectOptions .slider{grid-template-columns:minmax(110px,1.3fr) 1fr 48px}
+.projectOptions .pair,.projectOptions .slider,.projectOptions .switchrow{padding:5px 0}
+.projectOptions select{min-width:0;max-width:52%}
+.projectOptions input[type=color]{background:var(--card);border:1px solid var(--edge);border-radius:6px}
+@media(min-width:810px) and (max-height:740px){
+ .right:has(#art:not([hidden])){padding-top:18px}
+ .right:has(#art:not([hidden])) nav{margin-bottom:12px}
+ #sliders .slider{min-height:32px}
+ #sliders .controlGroup{padding-bottom:8px}
+ .artHint{margin-bottom:11px}
+}
+
+@media(min-width:810px) and (min-height:570px){
+ .right:has(#art:not([hidden])){scroll-padding-top:60px}
+ .right:has(#art:not([hidden])) nav{position:sticky;top:0;background:var(--paper);z-index:5;box-shadow:0 -30px var(--paper);padding-top:12px;margin-top:-12px}
+}

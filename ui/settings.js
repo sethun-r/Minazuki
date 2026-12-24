@@ -42,14 +42,17 @@ for(const [name,items] of groups){
   slider.ondblclick=()=>{slider.value=({fps:60,size:6})[k]||100;slider.oninput();};
  }
 }
+const appearance=window.appearanceEditor($('mediaControls'),$('mediaLight'),paperSetting);
 function list(){return state.options.papers||[];}
 function byId(id){return list().find(p=>p.id===id)||null;}
 function preview(){
  if(!state||!window.minazuki)return;
  const o=state.options;
  let paper=byId(view==='auto'?state.activeId:view==='red'?o.turboPaper:o.silentPaper);
- if(selection)paper=byId(chosen);
- $('previewName').textContent=selection?(paper?paper.name:'Minazuki'):'Preview';
+ if(tabName==='art')paper=byId(state.activeId);
+ else if(selection)paper=byId(chosen);
+ document.querySelector('.segment').hidden=tabName==='art'&&!!paper&&!paper.colors;
+ $('previewName').textContent=selection||tabName==='art'?(paper?paper.name:'Minazuki'):'Preview';
  $('previewName').title=$('previewName').textContent;
  window.minazuki.configure({type:'scene',paper,settings:o.sliders,neutral:o.neutral,
    red:view==='auto'?state.red:view==='red',paused:false});
@@ -69,11 +72,11 @@ function setRange(el,n,unit){
 }
 function library(){
  const o=state.options;
- if(importNumber!==null&&importNumber!==state.importNumber&&byId(state.recent)){
+ if(tabName==='papers'&&importNumber!==null&&importNumber!==state.importNumber&&byId(state.recent)){
   selection=true;chosen=state.recent;view='auto';segment();
  }
  importNumber=state.importNumber;
- if(!selection)chosen=state.activeId||'';
+ if(!selection||tabName==='art')chosen=state.activeId||'';
  if(chosen&&!byId(chosen))chosen='';
  const p=byId(chosen);
  $('customRule').hidden=!list().some(x=>x.id===o.silentPaper||x.id===o.performancePaper||x.id===o.turboPaper);
@@ -108,7 +111,7 @@ function library(){
  $('selectedName').textContent=p?p.name:'Minazuki';
  $('selectedName').title=$('selectedName').textContent;
  $('originalHint').hidden=!!p;$('mediaControls').hidden=!p;$('remove').hidden=!p;
- $('appearanceHint').hidden=list().length===0;
+ appearance.render(tabName==='art',p,state.liveControls);
  const all=['silent','performance','turbo'].every(m=>(o[m+'Paper']||'')===chosen);
  $('useAll').textContent=all?'Applied to all modes':'Use for all modes';
  $('useAll').disabled=all;
@@ -130,7 +133,8 @@ function library(){
 function paperSetting(key,value){
  const p=byId(chosen);
  if(!p)return;
- p[key]=value;
+ if(key.startsWith('property:'))(p.properties??={})[key.slice(9)]=JSON.parse(value);
+ else if(key!=='resetAppearance')p[key]=value;
  if(host)host.postMessage({type:'paper',key,value:String(value),message:p.id});
  preview();
 }
@@ -197,6 +201,7 @@ function profile(data){
 function render(data){
  if(data?.type==='music'){window.minazuki.music(data);return;}
  if(!data||data.type!=='status')return;
+ if(tabName==='art'&&state?.activeId!==data.activeId){view='auto';segment();}
  state=data;
  const o=state.options;
  Object.entries(o.sliders).forEach(([k,n])=>{if(sliders[k])sliders[k](n);});
@@ -241,8 +246,7 @@ function render(data){
 }
 function tab(id){
  tabName=id;
- if(id==='art'){chosen='';selection=true;view='auto';segment();preview();}
- else if(state){selection=false;view='auto';segment();library();preview();}
+ if(state){selection=false;view='auto';segment();library();preview();}
  for(const btn of document.querySelectorAll('[data-tab]')){
   const active=btn.dataset.tab===id;
   btn.setAttribute('aria-pressed',String(active));
@@ -255,11 +259,16 @@ function tab(id){
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{
  view=b.dataset.view;
- if(view==='auto'){selection=tabName==='art';if(selection)chosen='';library();}
+ if(view==='auto'){selection=false;library();}
  segment();preview();
 });
 $('check').onclick=()=>tab('sync');
-for(const key of ['pause','reset','clear','restart','dismiss'])$(key).onclick=()=>post(key);
+$('reset').onclick=()=>{
+ if(tabName!=='art')return;
+ if(byId(state.activeId))paperSetting('resetAppearance','');
+ else post('reset');
+};
+for(const key of ['pause','clear','restart','dismiss'])$(key).onclick=()=>post(key);
 for(const key of ['startup','pauseFull','preferWorker','webRenderer'])$(key).onchange=()=>post('toggle',key,$(key).checked);
 $('accents').onchange=()=>post('toggle','neutral',!$('accents').checked);
 $('brand').onchange=()=>post('select','brand',$('brand').value);

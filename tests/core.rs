@@ -334,3 +334,140 @@ fn lenovo_priority_manual_and_saved_profiles() {
     assert_eq!(loaded.turbo_key, "old");
     assert_eq!(loaded.performance, "hold");
 }
+
+#[test]
+fn appearance_tracks_the_import_across_modes_and_restarts() {
+    let temp = Temp::new();
+    let settings = temp.0.join("settings.json");
+    let project = r##"{"file":"pages/index.html","general":{
+        "localization":{"en-us":{"ui_stars":"Stars"}},
+        "properties":{
+            "density":{"type":"slider","value":100,"min":1,"max":120,"order":2},
+            "stars":{"type":"bool","value":true,"text":"ui_stars","order":1},
+            "accent":{"type":"color","value":"1 0 0"},
+            "theme":{"type":"combo","value":"sky","options":[{"label":"Night","value":"sky"},{"label":"Day","value":"sun"}]},
+            "file":{"type":"file","value":"untouched.txt"},
+            "danger":{"type":"slider","min":100,"max":0,"value":1},
+            "__proto__":{"type":"bool","value":false}
+        }}}"##;
+    let zip = temp.archive(&[
+        ("web/project.json", project),
+        ("web/pages/index.html", "<!doctype html><title>One</title>"),
+    ]);
+    let mut a = temp.1.import(&zip).unwrap();
+    let mut b = temp.1.import(&zip).unwrap();
+    assert_ne!(a.id, b.id);
+    assert_eq!(a.controls.len(), 4);
+    let controls = serde_json::to_value(&a.controls).unwrap();
+    assert_eq!(controls[0]["label"], "Stars");
+    assert_eq!(controls[2]["initial"], "#ff0000");
+    for (key, val) in [
+        ("contrast", "126"),
+        ("brightness", "75"),
+        ("hue", "-35"),
+        ("blur", "4"),
+        ("zoom", "117"),
+        ("saturation", "130"),
+        ("property:stars", "false"),
+        ("property:density", "105"),
+        ("property:accent", "\"#336699\""),
+        ("property:theme", "\"sun\""),
+        ("mouseInteraction", "false"),
+    ] {
+        assert!(a.set(key, val), "{key}");
+    }
+    for (key, val) in [
+        ("density", "999"),
+        ("stars", "100"),
+        ("accent", "true"),
+        ("theme", "\"other\""),
+        ("__proto__", "true"),
+    ] {
+        assert!(!a.set(&format!("property:{key}"), val));
+    }
+    assert!(b.set("property:density", "43"));
+    assert!(b.set("brightness", "139"));
+    let mut o = Options::default();
+    o.slider("speed", 130);
+    for (slot, p) in [("silent", a), ("turbo", b)] {
+        let id = p.id.clone();
+        o.papers.push(p);
+        assert!(o.assign(slot, &id));
+    }
+    o.save(&settings).unwrap();
+    assert!(!fs::read_to_string(&settings).unwrap().contains("ui_stars"));
+    let mut restored = Options::load(&settings, &temp.1).unwrap();
+    let a = restored.active(Mode::Silent).unwrap();
+    assert_eq!(
+        (
+            a.contrast,
+            a.brightness,
+            a.hue,
+            a.blur,
+            a.zoom,
+            a.saturation
+        ),
+        (126, 75, -35, 4, 117, 130)
+    );
+    assert_eq!(a.properties["density"], 105);
+    assert_eq!(a.properties["stars"], false);
+    assert_eq!(a.properties["theme"], "sun");
+    assert_eq!(a.properties["accent"], "#336699");
+    assert!(restored.papers[0].set("resetAppearance", ""));
+    restored.save(&settings).unwrap();
+    let again = Options::load(&settings, &temp.1).unwrap();
+    let a = again.active(Mode::Silent).unwrap();
+    assert_eq!(
+        (
+            a.contrast,
+            a.brightness,
+            a.hue,
+            a.blur,
+            a.zoom,
+            a.saturation
+        ),
+        (100, 100, 0, 0, 100, 100)
+    );
+    assert_eq!(a.properties["density"], 100);
+    assert!(!a.mouse_interaction);
+    assert_eq!(again.active(Mode::Turbo).unwrap().brightness, 139);
+    assert_eq!(again.papers[1].properties["density"], 43);
+    assert_eq!(again.sliders["speed"], 130);
+}
+
+#[test]
+fn lively_settings_and_legacy_defaults() {
+    let temp = Temp::new();
+    let mut p = temp
+        .1
+        .import(&temp.archive(&[
+            ("index.html", "<title>Lively</title>"),
+            (
+                "LivelyProperties.json",
+                r#"{"rain":{"type":"checkbox","value":false},
+            "size":{"type":"dropdown","items":["S","L"],"value":0}}"#,
+            ),
+        ]))
+        .unwrap();
+    assert!(p.lively);
+    assert!(p.set("property:rain", "true"));
+    assert!(p.set("property:size", "1"));
+    assert!(!p.set("property:size", "2"));
+    let mut old:Paper=serde_json::from_str(r#"{"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","entry":"video.mp4","name":"Old","brightness":64,"rate":135}"#).unwrap();
+    assert!(old.normalize());
+    assert_eq!(
+        (
+            old.brightness,
+            old.rate,
+            old.zoom,
+            old.contrast,
+            old.saturation,
+            old.hue,
+            old.blur
+        ),
+        (64, 135, 100, 100, 100, 0, 0)
+    );
+    assert!(old.set("blur", "300"));
+    assert_eq!(old.blur, 20);
+    assert!(!old.set("property:unknown", "1"));
+}

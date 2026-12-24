@@ -3,7 +3,7 @@ use percent_encoding::{percent_decode_str, utf8_percent_encode, NON_ALPHANUMERIC
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
-    collections::HashSet,
+    collections::{BTreeMap, HashSet},
     fs::{self, File, OpenOptions},
     io::{self, Read},
     path::{Path, PathBuf},
@@ -106,6 +106,17 @@ pub struct Paper {
     pub fit: String,
     pub rate: i32,
     pub brightness: i32,
+    pub contrast: i32,
+    pub saturation: i32,
+    pub hue: i32,
+    pub blur: i32,
+    pub zoom: i32,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub properties: BTreeMap<String, serde_json::Value>,
+    #[serde(skip)]
+    pub controls: Vec<crate::properties::Control>,
+    #[serde(skip_deserializing)]
+    pub lively: bool,
     pub colors: bool,
     pub mouse_interaction: bool,
     pub music: bool,
@@ -126,6 +137,14 @@ impl Default for Paper {
             fit: "cover".into(),
             rate: 100,
             brightness: 100,
+            contrast: 100,
+            saturation: 100,
+            hue: 0,
+            blur: 0,
+            zoom: 100,
+            properties: BTreeMap::new(),
+            controls: Vec::new(),
+            lively: false,
             colors: false,
             mouse_interaction: true,
             music: true,
@@ -150,6 +169,11 @@ impl Paper {
         }
         self.rate = self.rate.clamp(25, 300);
         self.brightness = self.brightness.clamp(10, 180);
+        self.contrast = self.contrast.clamp(0, 200);
+        self.saturation = self.saturation.clamp(0, 200);
+        self.hue = self.hue.clamp(-180, 180);
+        self.blur = self.blur.clamp(0, 20);
+        self.zoom = self.zoom.clamp(100, 200);
         let path = self
             .entry
             .split('/')
@@ -161,13 +185,37 @@ impl Paper {
     }
     pub fn set(&mut self, key: &str, value: &str) -> bool {
         let flag = value == "true";
+        if let Some(k) = key.strip_prefix("property:") {
+            return self.set_property(k, value);
+        }
         match key {
-            "brightness" | "rate" => {
+            "resetAppearance" => {
+                // Keep identity, privacy and input settings unchanged.
+                self.rate = 100;
+                self.brightness = 100;
+                self.contrast = 100;
+                self.saturation = 100;
+                self.zoom = 100;
+                self.blur = 0;
+                self.hue = 0;
+                self.fit = "cover".into();
+                self.colors = false;
+                self.properties = self
+                    .controls
+                    .iter()
+                    .map(|c| (c.key.clone(), c.initial.clone()))
+                    .collect();
+            }
+            "brightness" | "rate" | "contrast" | "saturation" | "hue" | "blur" | "zoom" => {
                 let Ok(n) = value.parse() else { return false };
-                if key == "rate" {
-                    self.rate = n
-                } else {
-                    self.brightness = n
+                match key {
+                    "rate" => self.rate = n,
+                    "contrast" => self.contrast = n,
+                    "saturation" => self.saturation = n,
+                    "hue" => self.hue = n,
+                    "blur" => self.blur = n,
+                    "zoom" => self.zoom = n,
+                    _ => self.brightness = n,
                 }
             }
             "fit" => self.fit = value.into(),
@@ -355,6 +403,7 @@ impl Store {
                 p.normalize() && fs::metadata(dir.join(&p.entry))?.len() > 0,
                 "Empty or incomplete wallpaper."
             );
+            self.load_controls(&mut p);
             p.cosmo = self.is_cosmo(&p);
             if p.cosmo {
                 p.name = "Cosmo Media Player Pro (v1.02)".into()
