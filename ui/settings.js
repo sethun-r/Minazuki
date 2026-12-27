@@ -53,6 +53,7 @@ function preview(){
  else if(selection)paper=byId(chosen);
  document.querySelector('.segment').hidden=tabName==='art'&&!!paper&&!paper.colors;
  $('previewName').textContent=selection||tabName==='art'?(paper?paper.name:'Minazuki'):'Preview';
+ if(paper?.locked)$('previewName').textContent='Web content blocked';
  $('previewName').title=$('previewName').textContent;
  window.minazuki.configure({type:'scene',paper,settings:o.sliders,neutral:o.neutral,
    red:view==='auto'?state.red:view==='red',paused:false});
@@ -81,7 +82,7 @@ function library(){
  const p=byId(chosen);
  $('customRule').hidden=!list().some(x=>x.id===o.silentPaper||x.id===o.performancePaper||x.id===o.turboPaper);
  const catalog=[{id:'',name:'Minazuki',kind:'built-in'},...list()];
- const stamp=JSON.stringify(catalog.map(item=>[item.id,item.name,item.kind]));
+ const stamp=JSON.stringify(catalog.map(item=>[item.id,item.name,item.kind,item.locked]));
  if(stamp!==listSignature){
   listSignature=stamp;
   const items=$('collection');items.replaceChildren();
@@ -94,13 +95,13 @@ function library(){
    const caption=document.createElement('span');caption.className='caption';
    const title=document.createElement('b');title.textContent=item.name;
    const kind=document.createElement('small');
-   kind.textContent=item.Cosmo?'Music visualizer':({video:'Video',image:'Image',web:'Web', 'built-in':'Built-in'})[item.kind];
+   kind.textContent=item.locked?'Web · blocked':item.Cosmo?'Music visualizer':({video:'Video',image:'Image',web:'Web', 'built-in':'Built-in'})[item.kind];
    caption.append(title,kind);card.append(icon,caption);
    card.onclick=()=>showEntry(item.id);items.append(card);
   }
   for(const key of ['silent','performance','turbo']){
    const el=$(key+'Paper');el.replaceChildren();
-   for(const item of catalog)el.add(new Option(item.name,item.id));
+   for(const item of catalog){const choice=new Option(item.name,item.id);choice.disabled=!!item.locked;el.add(choice);}
   }
   if(selection)$('collection').scrollTop=0;
  }
@@ -114,7 +115,9 @@ function library(){
  appearance.render(tabName==='art',p,state.liveControls);
  const all=['silent','performance','turbo'].every(m=>(o[m+'Paper']||'')===chosen);
  $('useAll').textContent=all?'Applied to all modes':'Use for all modes';
- $('useAll').disabled=all;
+ $('blockedHint').hidden=!p?.locked;
+ $('useAll').disabled=all||!!p?.locked;
+ if(p?.locked){$('mediaControls').hidden=true;$('useAll').textContent='Blocked';}
  if(p){
   $('musicControls').hidden=!p.Cosmo;
   $('music').checked=p.music!==false;

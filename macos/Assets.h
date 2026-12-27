@@ -47,7 +47,7 @@ static NSDictionary *core(NSDictionary *message) {
     if (status == 416)
         headers[@"Content-Range"] = [NSString stringWithFormat:@"bytes */%@",info[@"length"]];
     if ([info[@"imported"] boolValue]) {
-        headers[@"Content-Security-Policy"] = @"default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: data:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'none'";
+        headers[@"Content-Security-Policy"] = @"default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: data:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'none'";
     }
     NSHTTPURLResponse *response = [[NSHTTPURLResponse alloc] initWithURL:url statusCode:status
         HTTPVersion:@"HTTP/1.1" headerFields:headers];

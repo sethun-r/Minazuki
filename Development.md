@@ -1,4 +1,4 @@
-# Minazuki 2.2.0 development
+# Minazuki 2.2.1 development
 
 ## Build and test on macOS
 
@@ -57,7 +57,7 @@ Both settings pages load ui/appearance.js. The controls follow the live ID, inde
 
 Run **cargo test --locked** for portable tests of power mode selection, v1 settings, media timing, FFT, mouse routing, range parsing, imports and isolation. Windows builds additionally exercise the native COM stream and loopback sample formats.
 
-The Windows workflow installs the checksum-verified v2.1.0 installer from GitHub Releases on a clean hosted runner, opens settings, seeds a wallpaper library and upgrades the running application. It verifies that the installed app matches the build and that normal launch and a second launch after tray startup both reach a responsive settings page. It checks graceful shutdown and compares the settings and wallpaper hashes. The installer test is restricted to an isolated GitHub-hosted Windows runner.
+The Windows workflow installs the checksum-verified v2.2.0 installer from GitHub Releases on a clean hosted runner, opens settings, seeds a wallpaper library and upgrades the running application. It verifies that the installed app matches the build and that normal launch and a second launch after tray startup both reach a responsive settings page. It checks graceful shutdown and compares the settings and wallpaper hashes. The installer test is restricted to an isolated GitHub-hosted Windows runner.
 
 An additional Windows integration test opens the real wallpaper page in a WebView2 window with an isolated data folder. It imports a local .web file, verifies the contents of a byte-range response and dispatches a drag and click through the native Rust route. It does not replace the desktop. Run it on a Windows desktop with WebView2 installed.
 
@@ -75,21 +75,31 @@ pwsh -File tests\Memory.ps1
 
 ## Browser integration
 
-Install Python, Playwright and Chromium. Set CHROMIUM to a Chromium executable if needed. Run the following from the project root. Substitute your own local test files. The Cosmo ZIP and original ASCII ZIP are separate test inputs.
+Install Python, Playwright and Chromium. Set CHROMIUM to a Chromium executable if needed. Run the following from the project root. Use only reviewed local fixtures. The example requires --trusted-fixtures to consent to web content. The Cosmo ZIP and original ASCII ZIP are separate test inputs.
 
 ~~~bat
-cargo run --locked --example fixtures -- target\mouse
+cargo run --locked --example fixtures -- --trusted-fixtures target\mouse
 python tests\interaction.py target\mouse\packets.json
 python tests\interface.py
 python tests\renderer.py
 
-cargo run --locked --example fixtures -- target\media sample.mp4 sample.webm sample.gif sample.webp ASCII.zip
+cargo run --locked --example fixtures -- --trusted-fixtures target\media sample.mp4 sample.webm sample.gif sample.webp ASCII.zip
 python tests\media.py target\media
 
-cargo run --locked --example fixtures -- target\cosmo Cosmo.zip
+cargo run --locked --example fixtures -- --trusted-fixtures target\cosmo Cosmo.zip
 python tests\cosmo.py target\cosmo
 ~~~
 
 The browser tests use local files, simulated WebView2 messages and simulated lyrics and media data. The mouse test sends the Rust event packets through Chromium at 150% scaling. For a physical desktop check, import **examples\Mouse-Test.web** and use the pointer on empty desktop space. Confirm movement, clicks, scrolling, dragging and the per-item switch. Check that desktop icons and foreground applications remain usable.
 
 Check Fn + F5 on ASUS and Fn + Q on Lenovo models with supported firmware. Compare each detected mode and color with the vendor app. On other profiles compare plan and Windows power mode changes. Switch brands twice and confirm the original source and learned matches return. With Cosmo, play a song exposed by Windows media controls, then pause, seek, switch tracks and change the default output device. Verify that disabling Windows media clears the player. These device checks require a real desktop and playback source.
+
+## Import security
+
+The native picker passes a local file to src/catalog/import.rs. It checks ZIP directory bounds and consistency before processing entries, validates names, types, sizes, checksums and media headers, and uses a bounded read for each file. Finder metadata is discarded and README.md is never installed. A media project publishes only the selected file under a generated name.
+
+For a web project, the first pass returns a SHA-256 digest covering the entry point and a sorted map from logical asset names to content hashes. Only native code can submit the digest again after consent. Minazuki checks the source again, writes data under generated names in a staging folder, verifies the copied bytes and renames the folder. It never sends project paths to the shell.
+
+On load, the app verifies the saved index and the assets against the approved digest. Both native servers resolve only registered virtual names. Old web folders without approval stay blocked. The digest detects accidental changes and binds consent to content. It cannot authenticate a publisher or protect against an attacker who controls the local account and its preferences.
+
+The portable tests use inert fixtures to cover rejected ZIPs, cancellation, byte changes, upgrade behavior and resource isolation. The native smoke tests also check that review creates no wallpaper files.

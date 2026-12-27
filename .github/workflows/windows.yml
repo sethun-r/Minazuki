@@ -1,13 +1,13 @@
 name: Windows build and tests
 on:
   push:
-    branches: [main, wallpaper-appearance]
+    branches: [main, secure-imports]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   windows:
-    if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release Minazuki v2.2.0')) }}
+    if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release Minazuki v2.2.1')) }}
     runs-on: windows-2022
     timeout-minutes: 20
     steps:
@@ -26,7 +26,7 @@ jobs:
       - name: Test Rust, compile the x64 application and build the installer
         shell: cmd
         run: call Build.cmd
-      - name: Upgrade a running v2.1.0 and verify direct and tray launches
+      - name: Upgrade a running v2.2.0 and verify direct and tray launches
         shell: powershell
         timeout-minutes: 4
         run: .\tests\Startup.ps1

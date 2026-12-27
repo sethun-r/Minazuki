@@ -14,6 +14,11 @@ impl Temp {
         let store = Store::new(dir.join("papers")).unwrap();
         Self(dir, store)
     }
+    fn approved(&self, src: &std::path::Path) -> Paper {
+        let first = self.1.import(src).unwrap_err();
+        let review = first.downcast::<Review>().unwrap();
+        self.1.import_approved(src, &review.0).unwrap()
+    }
     fn file(&self, name: &str, data: &str) -> PathBuf {
         let path = self.0.join(name);
         fs::write(&path, data).unwrap();
@@ -107,13 +112,13 @@ fn mode_selection_and_learning() {
 #[test]
 fn import_assign_and_remove() {
     let temp = Temp::new();
-    let original = temp.file("City #1.mp4", "sample");
+    let original = temp.file("City #1.mp4", "\0\0\0\x18ftypisom");
     let mut video = temp.1.import(&original).unwrap();
     assert_eq!(video.kind, "video");
     assert_eq!(video.name, "City #1");
     assert!(video.set("rate", "150") && video.set("fit", "contain") && video.set("colors", "true"));
     let path = temp.file("Project.web", "<!doctype html><title>Test</title>");
-    let mut web = temp.1.import(&path).unwrap();
+    let mut web = temp.approved(&path);
     assert!(web.mouse_interaction);
     assert_eq!(web.kind, "web");
     assert!(web.set("mouseInteraction", "false"));
@@ -141,20 +146,18 @@ fn web_zip_metadata_and_encoding() {
     let t = Temp::new();
     let src = t.archive(&[
         ("outer/project.json", r#"{"file":"Page #1.html"}"#),
-        ("outer/Page #1.html", "hello"),
-        ("outer/index.html", "not selected"),
-        ("outer/bad.exe", "ignored"),
+        ("outer/Page #1.html", "<title>hello</title>"),
+        ("outer/index.html", "<title>other</title>"),
     ]);
-    let p = t.1.import(&src).unwrap();
+    let p = t.approved(&src);
     assert_eq!(p.entry, "outer/Page #1.html");
     assert!(p.url.ends_with("/outer/Page%20%231.html"));
     let url = format!("{}?v=1", p.url);
     let (id, path) = local_url(&url).unwrap();
-    assert_eq!(
-        t.1.resolve(id, &path),
-        Some(t.1 .0.join(&p.id).join(&p.entry))
-    );
-    assert!(!t.1 .0.join(id).join("outer/bad.exe").exists());
+    let file = t.1.resolve(id, &path).unwrap();
+    assert_eq!(file.extension().unwrap(), "asset");
+    assert_eq!(fs::read_to_string(file).unwrap(), "<title>hello</title>");
+    assert!(!t.1 .0.join(id).join("outer").exists());
 }
 #[test]
 fn unsafe_imports_are_cleaned_up() {
@@ -354,8 +357,8 @@ fn appearance_tracks_the_import_across_modes_and_restarts() {
         ("web/project.json", project),
         ("web/pages/index.html", "<!doctype html><title>One</title>"),
     ]);
-    let mut a = temp.1.import(&zip).unwrap();
-    let mut b = temp.1.import(&zip).unwrap();
+    let mut a = temp.approved(&zip);
+    let mut b = temp.approved(&zip);
     assert_ne!(a.id, b.id);
     assert_eq!(a.controls.len(), 4);
     let controls = serde_json::to_value(&a.controls).unwrap();
@@ -438,17 +441,14 @@ fn appearance_tracks_the_import_across_modes_and_restarts() {
 #[test]
 fn lively_settings_and_legacy_defaults() {
     let temp = Temp::new();
-    let mut p = temp
-        .1
-        .import(&temp.archive(&[
-            ("index.html", "<title>Lively</title>"),
-            (
-                "LivelyProperties.json",
-                r#"{"rain":{"type":"checkbox","value":false},
+    let mut p = temp.approved(&temp.archive(&[
+        ("index.html", "<title>Lively</title>"),
+        (
+            "LivelyProperties.json",
+            r#"{"rain":{"type":"checkbox","value":false},
             "size":{"type":"dropdown","items":["S","L"],"value":0}}"#,
-            ),
-        ]))
-        .unwrap();
+        ),
+    ]));
     assert!(p.lively);
     assert!(p.set("property:rain", "true"));
     assert!(p.set("property:size", "1"));
@@ -470,4 +470,205 @@ fn lively_settings_and_legacy_defaults() {
     assert!(old.set("blur", "300"));
     assert_eq!(old.blur, 20);
     assert!(!old.set("property:unknown", "1"));
+}
+
+// Inert fixtures. These check the importer's decisions and filesystem effects.
+// They contain neither functioning native binaries nor live malware.
+#[test]
+fn zip_rejects_whole_mixed_project_before_consent_or_writes() {
+    let t = Temp::new();
+    for bad in [
+        "payload.exe",
+        "sub/PLAY.CMD",
+        "theme.app/Contents/MacOS/tool",
+        "link.lnk",
+        "startup.ps1",
+        "script.command",
+        "skin.scr",
+        "extra.zip",
+        "nested.web",
+        "sub/wallpaper.dll",
+        "__MACOSX/._hidden.exe",
+        "icons/../other.js",
+        "NUL.css",
+        "page.html:ads",
+        "page\u{202e}.png",
+        "INDEX.html",
+        "index.html/child.css",
+        "a/./b.css",
+        "blob.bin",
+        "//server/thing.js",
+        "\\absolute.js",
+    ] {
+        let path = t.archive(&[("index.html", "<title>Valid</title>"), (bad, "inert")]);
+        let err = t.1.import(&path).unwrap_err();
+        assert!(!err.is::<Review>(), "{bad}");
+        assert_eq!(t.1 .0.read_dir().unwrap().count(), 0, "{bad}");
+    }
+    let path = t.archive(&[
+        ("index.html", "<html>"),
+        ("project.json", r#"{"file":"../blocked.html"}"#),
+    ]);
+    assert!(!t.1.import(&path).unwrap_err().is::<Review>());
+    assert_eq!(t.1 .0.read_dir().unwrap().count(), 0);
+}
+
+#[test]
+fn zip_checks_actual_content_and_direct_imports() {
+    let t = Temp::new();
+    for (file, body) in [
+        ("cover.png", "MZ inert"),
+        ("bg.mp4", "<html>"),
+        ("song.mp3", "not audio"),
+        ("payload.js", "MZ inert"),
+        ("doc.svg", "binary"),
+        ("x.css", "#! inert"),
+        ("x.txt", "PK\x03\x04 inert"),
+        ("x.gltf", "binary\0data"),
+        ("x.htm", "\x7fELF"),
+    ] {
+        let path = t.archive(&[("index.html", "<title>Valid</title>"), (file, body)]);
+        let e = t.1.import(&path).unwrap_err();
+        assert!(!e.is::<Review>(), "{file}");
+        assert!(!t.1.import(&t.file(file, body)).unwrap_err().is::<Review>());
+    }
+    assert!(t
+        .1
+        .import(&t.file("loose.html", "<title>Hey</title>"))
+        .unwrap_err()
+        .is::<Review>());
+    assert!(t
+        .1
+        .import(&t.file("loose.web", "<title>Hey</title>"))
+        .unwrap_err()
+        .is::<Review>());
+    assert_eq!(t.1 .0.read_dir().unwrap().count(), 0);
+}
+
+#[test]
+fn zip_blocks_links_corruption_and_excessive_expansion() {
+    let t = Temp::new();
+    let path = t.0.join("test.zip");
+    let mut z = ZipWriter::new(fs::File::create(&path).unwrap());
+    z.start_file("index.html", SimpleFileOptions::default())
+        .unwrap();
+    z.write_all(b"<html>").unwrap();
+    z.add_symlink("theme.js", "index.html", SimpleFileOptions::default())
+        .unwrap();
+    z.finish().unwrap();
+    assert!(!t.1.import(&path).unwrap_err().is::<Review>());
+    let large = " ".repeat(2 * 1024 * 1024);
+    let path = t.archive(&[("index.html", "<title>Test</title>"), ("bulk.txt", &large)]);
+    assert!(t
+        .1
+        .import(&path)
+        .unwrap_err()
+        .to_string()
+        .contains("compression"));
+    let path = t.archive(&[("index.html", "<title>Test</title>")]);
+    let bytes = fs::read(&path).unwrap();
+    let central = bytes.windows(4).position(|w| w == b"PK\x01\x02").unwrap();
+    let end = bytes.len() - 22;
+    for edits in [
+        vec![6, central + 8],
+        vec![30],
+        vec![14, central + 16],
+        vec![end + 10],
+        vec![end + 5],
+    ] {
+        let mut changed = bytes.clone();
+        for pos in edits {
+            changed[pos] ^= 1;
+        }
+        fs::write(&path, changed).unwrap();
+        assert!(!t.1.import(&path).unwrap_err().is::<Review>());
+    }
+    assert_eq!(t.1 .0.read_dir().unwrap().count(), 0);
+}
+
+#[test]
+fn zip_media_persists_only_selected_media() {
+    let t = Temp::new();
+    let src = t.archive(&[
+        ("project.json", r#"{"file":"loop.gif"}"#),
+        ("loop.gif", "GIF89a inert"),
+        ("page.html", "<html>"),
+        ("unused.js", "// inert"),
+        ("cover.gif", "GIF87a inert"),
+    ]);
+    let p = t.1.import(&src).unwrap();
+    assert_eq!(
+        (p.kind.as_str(), p.entry.as_str()),
+        ("image", "wallpaper.gif")
+    );
+    let dir = t.1 .0.join(&p.id);
+    assert_eq!(dir.read_dir().unwrap().count(), 1);
+    assert_eq!(
+        fs::read_to_string(dir.join("wallpaper.gif")).unwrap(),
+        "GIF89a inert"
+    );
+    assert!(t.1.resolve(&p.id, "page.html").is_none());
+    assert!(t.1.resolve(&p.id, "unused.js").is_none());
+}
+
+#[test]
+fn approval_is_scoped_to_exact_web_content_and_is_rechecked() {
+    let t = Temp::new();
+    let html = "<html><title>Example</title></html>";
+    let src = t.archive(&[("index.html", html), ("script.js", "// original")]);
+    let review = t.1.import(&src).unwrap_err().downcast::<Review>().unwrap();
+    assert_eq!(t.1 .0.read_dir().unwrap().count(), 0);
+    let src = t.archive(&[("index.html", html), ("script.js", "// changed")]);
+    assert!(t.1.import_approved(&src, &review.0).is_err());
+    assert_eq!(t.1 .0.read_dir().unwrap().count(), 0);
+    let paper = t.approved(&src);
+    let dir = t.1 .0.join(&paper.id);
+    assert!(!dir.join("index.html").exists() && !dir.join("script.js").exists());
+    let script = t.1.resolve(&paper.id, "script.js").unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(script.metadata().unwrap().permissions().mode() & 0o111, 0);
+    }
+    let mut after = paper.clone();
+    let fresh = Store::new(t.1 .0.clone()).unwrap();
+    assert!(fresh.resolve(&paper.id, "index.html").is_none());
+    fresh.register(&mut after);
+    assert!(!after.locked && fresh.resolve(&paper.id, "index.html").is_some());
+    fs::write(&script, "// edited").unwrap();
+    assert!(fresh.resolve(&paper.id, "script.js").is_none());
+    fresh.register(&mut after);
+    assert!(after.locked && !after.media_enabled());
+    assert!(fresh.resolve(&paper.id, "index.html").is_none());
+    fs::write(&script, "// changed").unwrap();
+    fs::write(dir.join("assets.json"), "{}").unwrap();
+    fresh.register(&mut after);
+    assert!(after.locked);
+}
+
+#[test]
+fn old_web_directories_stay_blocked_but_media_still_plays() {
+    let t = Temp::new();
+    for (id, entry, data) in [
+        ("a".repeat(32), "index.html", "<title>Legacy</title>"),
+        ("b".repeat(32), "image.gif", "GIF89a inert"),
+    ] {
+        fs::create_dir(t.1 .0.join(&id)).unwrap();
+        fs::write(t.1 .0.join(&id).join(entry), data).unwrap();
+        let mut p = Paper {
+            id,
+            entry: entry.into(),
+            name: "Old".into(),
+            ..Default::default()
+        };
+        assert!(p.normalize());
+        t.1.register(&mut p);
+        assert_eq!(p.locked, p.kind == "web");
+        assert_eq!(t.1.resolve(&p.id, entry).is_some(), !p.locked);
+        let mut o = Options {
+            papers: vec![p.clone()],
+            ..Default::default()
+        };
+        assert_eq!(o.assign("all", &p.id), !p.locked);
+    }
 }

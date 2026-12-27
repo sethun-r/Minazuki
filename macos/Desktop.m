@@ -142,10 +142,10 @@
     picker.prompt=@"Add wallpaper";
     picker.message=@"Select a .web file, ZIP, offline HTML file, video or image.";
     [picker beginSheetModalForWindow:self.settings completionHandler:^(NSModalResponse result){
-        if (result==NSModalResponseOK && picker.URL.isFileURL) [self importFile:picker.URL.path];
+        if (result==NSModalResponseOK && picker.URL.isFileURL) [self importFile:picker.URL.path approval:@""];
     }];
 }
-- (void)importFile:(NSString *)path {
+- (void)importFile:(NSString *)path approval:(NSString *)approval {
     if (self.importing) return;
     if ([self.state[@"prefs"][@"papers"] count]>=500) {
         self.notice=@"Remove a wallpaper to make room for this one."; [self refresh]; return;
@@ -154,8 +154,29 @@
     self.notice=nil;
     [self refresh];
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED,0), ^{
-        NSDictionary *res=core(@{@"op":@"importFile",@"root":self.root,@"source":path});
+        NSDictionary *res=core(@{@"op":@"importFile",@"root":self.root,@"source":path,@"approval":approval});
         dispatch_async(dispatch_get_main_queue(), ^{
+            if (res[@"review"]) {
+                if (!self.settings.visible || approval.length) {
+                    self.importing=NO;
+                    self.notice=@"Web import cancelled."; [self refresh]; return;
+                }
+                NSAlert *a=[NSAlert new];
+                a.alertStyle=NSAlertStyleWarning;
+                a.messageText=@"Trust this web wallpaper?";
+                a.informativeText=[NSString stringWithFormat:@"This wallpaper can run JavaScript in the preview and on your desktop.\n\n%@\n\nMinazuki cannot verify who made it. Cancel unless you trust the source.",path.lastPathComponent];
+                [a addButtonWithTitle:@"Cancel"];
+                [a addButtonWithTitle:@"Trust and Import"];
+                [a beginSheetModalForWindow:self.settings completionHandler:^(NSModalResponse answer) {
+                    self.importing=NO;
+                    if (answer==NSAlertSecondButtonReturn && self.settings.visible) {
+                        [self importFile:path approval:res[@"review"]];
+                    } else {
+                        self.notice=@"Web import cancelled."; [self refresh];
+                    }
+                }];
+                return;
+            }
             self.importing=NO;
             [self accept:res[@"paper"]?core(@{@"op":@"add",@"paper":res[@"paper"]}):res];
         });
@@ -179,7 +200,7 @@
     NSDictionary *p=self.state[@"prefs"];
     NSString *active=p[@"active"];
     NSDictionary *paper=nil;
-    for (NSDictionary *item in p[@"papers"]) if ([item[@"id"] isEqual:active]) {paper=item;break;}
+    for (NSDictionary *item in p[@"papers"]) if ([item[@"id"] isEqual:active] && ![item[@"locked"] boolValue]) {paper=item;break;}
     BOOL paused=[self.state[@"paused"] boolValue]||self.sleeping;
     BOOL red=[p[@"red"] boolValue];
     self.flip.enabled=!paper&&!paused;

@@ -3,7 +3,7 @@
 //! the pointer. The Rust controller owns click recognition and saved settings.
 use anyhow::{bail, ensure, Context, Result};
 use minazuki::{
-    catalog::{byte_range, local_url, mime, safe, Paper, Store},
+    catalog::{byte_range, local_url, mime, safe, Paper, Review, Store},
     model::Options,
 };
 use serde::{Deserialize, Serialize};
@@ -98,15 +98,13 @@ impl Controller {
                 if !p.normalize() || !seen.insert(p.id.clone()) || seen.len() > 500 {
                     return false;
                 }
-                store.load_controls(p);
+                store.register(p);
                 on_mac(p);
                 true
             });
-            if !prefs
-                .papers
-                .iter()
-                .any(|p| p.id == prefs.active && store.resolve(&p.id, &p.entry).is_some())
-            {
+            if !prefs.papers.iter().any(|p| {
+                p.id == prefs.active && !p.locked && store.resolve(&p.id, &p.entry).is_some()
+            }) {
                 prefs.active.clear();
             }
         }
@@ -149,7 +147,7 @@ impl Controller {
             let local = format!("https://{uri}");
             let (id, name) = local_url(&local).context("Invalid wallpaper resource")?;
             ensure!(
-                self.prefs.papers.iter().any(|p| p.id == id),
+                self.prefs.papers.iter().any(|p| p.id == id && !p.locked),
                 "Unregistered wallpaper"
             );
             let file = self.store.resolve(id, &name).context("Missing resource")?;
@@ -235,10 +233,14 @@ impl Controller {
                 ensure!(p.papers.len() < 500, "The wallpaper library is full.");
                 let mut paper: Paper = serde_json::from_value(msg["paper"].clone())?;
                 ensure!(
-                    paper.normalize() && self.store.resolve(&paper.id, &paper.entry).is_some(),
+                    paper.normalize() && !p.papers.iter().any(|v| v.id == paper.id),
                     "Invalid import"
                 );
-                self.store.load_controls(&mut paper);
+                self.store.register(&mut paper);
+                ensure!(
+                    !paper.locked && self.store.resolve(&paper.id, &paper.entry).is_some(),
+                    "Wallpaper verification failed"
+                );
                 on_mac(&mut paper);
                 p.active = paper.id.clone();
                 p.papers.push(paper)
@@ -246,9 +248,9 @@ impl Controller {
             "apply" => {
                 ensure!(
                     id.is_empty()
-                        || p.papers
-                            .iter()
-                            .any(|v| v.id == id && self.store.resolve(id, &v.entry).is_some()),
+                        || p.papers.iter().any(|v| v.id == id
+                            && !v.locked
+                            && self.store.resolve(id, &v.entry).is_some()),
                     "Wallpaper is missing. Import it again."
                 );
                 p.active = id.into()
@@ -303,8 +305,15 @@ fn execute(input: &str) -> Result<Value> {
     if msg["op"] == "importFile" {
         let root = Path::new(msg["root"].as_str().context("Missing root")?);
         let store = Store::new(root.join("Wallpapers"))?;
-        let paper = store.import(Path::new(msg["source"].as_str().context("Missing file")?))?;
-        return Ok(json!({"paper":paper}));
+        let source = Path::new(msg["source"].as_str().context("Missing file")?);
+        let approval = msg["approval"].as_str().unwrap_or_default();
+        return match store.import_approved(source, approval) {
+            Ok(paper) => Ok(json!({"paper":paper})),
+            Err(err) => match err.downcast::<Review>() {
+                Ok(review) => Ok(json!({"review":review.0})),
+                Err(err) => Err(err),
+            },
+        };
     }
     APP.with(|cell| {
         let mut current = cell.borrow_mut();
@@ -392,7 +401,13 @@ mod tests {
             .unwrap();
         let file = root.join("Example.web");
         fs::write(&file, "<!doctype html><p>Test</p>").unwrap();
-        let paper = app.store.import(&file).unwrap();
+        let request = json!({"op":"importFile","root":root,"source":file});
+        let review = execute(&request.to_string()).unwrap();
+        assert!(review["review"].is_string() && review["paper"].is_null());
+        let paper = app
+            .store
+            .import_approved(&file, review["review"].as_str().unwrap())
+            .unwrap();
         let id = paper.id.clone();
         app.command(&json!({"op":"add","paper":paper})).unwrap();
         click(&mut app);

@@ -159,6 +159,7 @@ function ready(layer){
 function configure(msg){
  if(msg?.type==='music'){music(msg);return;}
  if(!msg||msg.type!=='scene')return;
+ if(msg.paper?.locked)msg={...msg,paper:null};
  const p=msg.paper, id=p?p.id:'', url=mediaURL(p);
  if(!latest||(latest.paper?latest.paper.id:'')!==id){
   broken='';previewError('');

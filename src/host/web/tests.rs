@@ -24,9 +24,11 @@ fn webview_import_and_input() -> Result<()> {
 }
 fn exercise(root: &Path) -> Result<()> {
     let store = Store::new(root.join("papers"))?;
+    use std::io::Write;
     let file = root.join("Check.web");
-    fs::write(
-        &file,
+    let mut zip = zip::ZipWriter::new(fs::File::create(&file)?);
+    zip.start_file("index.html", zip::write::SimpleFileOptions::default())?;
+    zip.write_all(
         r#"<!doctype html><html><body style="margin:0">
  <main style="position:fixed;inset:0;user-select:none;background:#235">Drag and click</main>
  <script>
@@ -40,14 +42,18 @@ fn exercise(root: &Path) -> Result<()> {
  fetch(location.href,{headers:{Range:'bytes=2-8'}}).then(async response=>{
    send(response.status===206 && (await response.text())==='doctype' ? 'range' : 'bad range');
  }).catch(()=>send('fetch failed'));
- </script></body></html>"#,
+ </script></body></html>"#.as_bytes())?;
+    zip.start_file("project.json", zip::write::SimpleFileOptions::default())?;
+    zip.write_all(
+        br#"{"general":{"properties":{"stars":{"type":"slider","value":2,"min":0,"max":10}}}}"#,
     )?;
-    let mut paper = store.import(&file)?;
-    fs::write(
-        store.0.join(&paper.id).join("project.json"),
-        r#"{"general":{"properties":{"stars":{"type":"slider","value":2,"min":0,"max":10}}}}"#,
-    )?;
-    store.load_controls(&mut paper);
+    zip.finish()?;
+    let review = store
+        .import(&file)
+        .unwrap_err()
+        .downcast::<minazuki::catalog::Review>()?;
+    assert_eq!(store.0.read_dir()?.count(), 0);
+    let mut paper = store.import_approved(&file, &review.0)?;
     assert!(paper.set("property:stars", "8"));
     let mut styled = false;
     let _tray = Tray::new()?;

@@ -1,15 +1,16 @@
-use anyhow::{anyhow, bail, ensure, Result};
+use anyhow::{ensure, Result};
 use percent_encoding::{percent_decode_str, utf8_percent_encode, NON_ALPHANUMERIC};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
-    collections::{BTreeMap, HashSet},
-    fs::{self, File, OpenOptions},
-    io::{self, Read},
+    collections::{BTreeMap, HashMap},
+    fs,
     path::{Path, PathBuf},
+    sync::{Arc, RwLock},
 };
-use uuid::Uuid;
-use zip::ZipArchive;
+mod import;
+use import::Assets;
+pub use import::Review;
 
 pub fn valid_id(s: &str) -> bool {
     s.len() == 32
@@ -73,7 +74,7 @@ pub fn safe(name: &str) -> bool {
     if name.encode_utf16().count() > 512
         || name
             .chars()
-            .any(|c| c.is_control() || "\\:*?\"<>|".contains(c))
+            .any(|c| c.is_control() || matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' | '\u{200e}' | '\u{200f}') || "\\:*?\"<>|".contains(c))
     {
         return false;
     }
@@ -124,6 +125,10 @@ pub struct Paper {
     // Always regenerate privileges and URL from the local copy, never from user JSON.
     #[serde(rename = "Cosmo", skip_deserializing)]
     pub cosmo: bool,
+    #[serde(skip_deserializing)]
+    pub locked: bool,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub approval: String,
     #[serde(rename = "Url", skip_deserializing)]
     pub url: String,
 }
@@ -150,6 +155,8 @@ impl Default for Paper {
             music: true,
             online_lyrics: false,
             cosmo: false,
+            locked: false,
+            approval: String::new(),
             url: String::new(),
         }
     }
@@ -228,7 +235,7 @@ impl Paper {
         self.normalize()
     }
     pub fn media_enabled(&self) -> bool {
-        self.cosmo && self.music
+        !self.locked && self.cosmo && self.music
     }
 }
 
@@ -262,7 +269,7 @@ fn regular(path: &Path) -> Option<fs::Metadata> {
 }
 
 #[derive(Clone, Debug)]
-pub struct Store(pub PathBuf);
+pub struct Store(pub PathBuf, Arc<RwLock<HashMap<String, Assets>>>);
 impl Store {
     pub fn new(dir: PathBuf) -> Result<Self> {
         fs::create_dir_all(&dir)?;
@@ -270,10 +277,10 @@ impl Store {
             regular(&dir).is_some_and(|m| m.is_dir()),
             "Invalid wallpaper folder"
         );
-        Ok(Self(dir))
+        Ok(Self(dir, Default::default()))
     }
-    pub fn resolve(&self, id: &str, name: &str) -> Option<PathBuf> {
-        if !valid_id(id) || !safe(name) || mime(name).is_none() {
+    fn local_file(&self, id: &str, name: &str) -> Option<PathBuf> {
+        if !valid_id(id) || !safe(name) {
             return None;
         }
         let mut p = self.0.join(id);
@@ -330,6 +337,7 @@ impl Store {
     }
     pub fn remove(&self, id: &str) -> Result<()> {
         ensure!(valid_id(id), "Invalid wallpaper ID");
+        self.1.write().unwrap().remove(id);
         let dir = self.0.join(id);
         if dir.exists() {
             ensure!(
@@ -340,186 +348,6 @@ impl Store {
         }
         Ok(())
     }
-    pub fn import(&self, src: &Path) -> Result<Paper> {
-        let id = Uuid::new_v4().simple().to_string();
-        let dir = self.0.join(&id);
-        fs::create_dir(&dir)?;
-        let result = (|| -> Result<Paper> {
-            let name = src
-                .file_stem()
-                .ok_or_else(|| anyhow!("Missing file name"))?
-                .to_string_lossy()
-                .into_owned();
-            let mut suffix = ext(&src.to_string_lossy());
-            if suffix == "web" {
-                let mut head = vec![];
-                File::open(src)?.take(4096).read_to_end(&mut head)?;
-                suffix = if head.starts_with(b"PK") {
-                    "zip"
-                } else {
-                    let text = String::from_utf8_lossy(&head)
-                        .trim_start_matches('\u{feff}')
-                        .trim_start()
-                        .to_ascii_lowercase();
-                    ensure!(
-                        [
-                            "<!doctype html",
-                            "<!--",
-                            "<html",
-                            "<head",
-                            "<meta",
-                            "<title",
-                            "<body",
-                            "<canvas",
-                            "<div",
-                            "<style",
-                            "<script",
-                            "<link",
-                            "<svg"
-                        ]
-                        .iter()
-                        .any(|s| text.starts_with(s)),
-                        "A .web file must contain an HTML document or ZIP project."
-                    );
-                    "html"
-                }
-                .into()
-            }
-            let entry = if suffix == "zip" {
-                unpack(src, &dir)?
-            } else {
-                let leaf = format!("wallpaper.{suffix}");
-                ensure!(!kind(&leaf).is_empty(), "Unsupported file format.");
-                fs::copy(src, dir.join(&leaf))?;
-                leaf
-            };
-            let mut p = Paper {
-                id,
-                name,
-                entry,
-                ..Default::default()
-            };
-            ensure!(
-                p.normalize() && fs::metadata(dir.join(&p.entry))?.len() > 0,
-                "Empty or incomplete wallpaper."
-            );
-            self.load_controls(&mut p);
-            p.cosmo = self.is_cosmo(&p);
-            if p.cosmo {
-                p.name = "Cosmo Media Player Pro (v1.02)".into()
-            }
-            Ok(p)
-        })();
-        if result.is_err() {
-            let _ = fs::remove_dir_all(dir);
-        }
-        result
-    }
-}
-fn unpack(src: &Path, dir: &Path) -> Result<String> {
-    let mut archive = ZipArchive::new(File::open(src)?)?;
-    ensure!(
-        archive.len() <= 4096,
-        "ZIP contains more than 4096 entries."
-    );
-    let mut files = Vec::new();
-    let mut seen = HashSet::new();
-    let mut left = 2u64 * 1024 * 1024 * 1024;
-    for i in 0..archive.len() {
-        let mut item = archive.by_index(i)?;
-        let raw = item.name().replace('\\', "/");
-        let name = raw.trim_start_matches("./");
-        if name.ends_with('/')
-            || name.starts_with("__MACOSX/")
-            || name.rsplit('/').next().unwrap_or("").starts_with("._")
-        {
-            continue;
-        }
-        ensure!(safe(name) && !item.is_symlink(), "Unsafe ZIP entry.");
-        if mime(name).is_none() {
-            continue;
-        }
-        ensure!(
-            seen.insert(name.to_lowercase()),
-            "Duplicate file name in ZIP."
-        );
-        let size = item.size();
-        ensure!(size <= left, "Extracted files exceed 2 GB.");
-        let path = dir.join(name);
-        fs::create_dir_all(path.parent().unwrap())?;
-        let mut out = OpenOptions::new().write(true).create_new(true).open(path)?;
-        let actual = io::copy(&mut item.by_ref().take(size + 1), &mut out)?;
-        ensure!(actual == size, "Incomplete ZIP entry.");
-        left -= size;
-        files.push(name.to_owned());
-    }
-    files.sort_by_key(|s| s.len());
-    for meta in &files {
-        let leaf = meta.rsplit('/').next().unwrap();
-        if !matches!(
-            leaf.to_ascii_lowercase().as_str(),
-            "project.json" | "livelyinfo.json"
-        ) {
-            continue;
-        }
-        let path = dir.join(meta);
-        if fs::metadata(&path)?.len() > 262144 {
-            continue;
-        }
-        let Ok(text) = fs::read_to_string(path) else {
-            continue;
-        };
-        let Ok(info) =
-            serde_json::from_str::<serde_json::Value>(text.trim_start_matches('\u{feff}'))
-        else {
-            continue;
-        };
-        for key in ["file", "FileName", "filename"] {
-            if let Some(value) = info[key].as_str() {
-                let target = format!(
-                    "{}{}",
-                    &meta[..meta.len() - leaf.len()],
-                    value.replace('\\', "/").trim_start_matches("./")
-                );
-                if let Some(f) = files
-                    .iter()
-                    .find(|f| f.eq_ignore_ascii_case(&target) && !kind(f).is_empty())
-                {
-                    return Ok(f.clone());
-                }
-            }
-        }
-    }
-    if let Some(path) = files.iter().filter(|s| kind(s) == "web").min_by_key(|s| {
-        !matches!(
-            s.rsplit('/').next().unwrap_or("").to_lowercase().as_str(),
-            "index.html" | "index.htm"
-        )
-    }) {
-        return Ok(path.clone());
-    }
-    let preview = regex::Regex::new(r"(?i)^(preview|thumbnail|thumb|cover|icon|screenshot)\d*$")?;
-    let result = files
-        .into_iter()
-        .filter(|s| {
-            matches!(kind(s), "video" | "image")
-                && !preview.is_match(
-                    Path::new(s)
-                        .file_stem()
-                        .and_then(|x| x.to_str())
-                        .unwrap_or(""),
-                )
-        })
-        .max_by_key(|s| {
-            (
-                kind(s) == "video",
-                fs::metadata(dir.join(s)).map(|m| m.len()).unwrap_or(0),
-            )
-        });
-    if let Some(file) = result {
-        return Ok(file);
-    }
-    bail!("No playable HTML, movie or image in the ZIP.")
 }
 // Inclusive start, exclusive end. No multipart ranges.
 pub fn byte_range(header: &str, length: u64) -> Option<(u64, u64)> {

@@ -1,5 +1,5 @@
 """Run with a Rust fixtures export of the user's Cosmo v1.02 ZIP. No online services."""
-import time, json, os, pathlib, shutil, sys, urllib.parse
+import time, mimetypes, json, os, pathlib, shutil, sys, urllib.parse
 from playwright.sync_api import sync_playwright
 
 root = pathlib.Path(__file__).resolve().parents[1]
@@ -7,9 +7,10 @@ folder = pathlib.Path(sys.argv[1]).resolve()
 paper, = json.loads((folder/'catalog.json').read_text(encoding='utf-8-sig'))
 assert paper['Cosmo'] and paper['music'] and not paper['onlineLyrics']
 paper_id = paper['id']
+web_index=json.loads((folder/paper_id/'assets.json').read_text())
 origin = paper_id+'.paper.example'
 assets = {origin:folder/paper_id, 'minazuki.example':root}
-csp = "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: data:; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'none'; worker-src 'none'; frame-ancestors https://minazuki.example"
+csp = "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: data:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'none'; frame-ancestors https://minazuki.example"
 queries, external, errors = [], [], []
 
 def serve(route):
@@ -24,12 +25,13 @@ def serve(route):
         route.fulfill(json=[dict(trackName='Test Song',duration=194,
                             syncedLyrics='[00:01.00]Start\n[00:11.00]Second line\n[00:32.00]End')])
         return
-    path=(base/urllib.parse.unquote(uri.path).lstrip('/')).resolve()
+    rel=urllib.parse.unquote(uri.path).lstrip('/')
+    path=(base/(web_index.get(rel,'missing')+'.asset' if uri.hostname==origin else rel)).resolve()
     if not path.is_file() or base not in path.parents:
         route.fulfill(status=404,body='')
         return
-    headers = {'content-security-policy':csp} if uri.hostname==origin and path.suffix=='.html' else {}
-    route.fulfill(path=str(path),headers=headers)
+    headers = {'content-security-policy':csp} if uri.hostname==origin and rel.endswith('.html') else {}
+    route.fulfill(path=str(path),headers=headers,content_type=mimetypes.guess_type(rel)[0])
 
 def scene(page, p, paused=False):
     page.evaluate("x=>emit(x)",dict(type='scene',paper=p,settings={},paused=paused,neutral=True,red=False))

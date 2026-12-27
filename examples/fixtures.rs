@@ -2,10 +2,23 @@
 use minazuki::{catalog::Store, mouse::Route};
 use std::{fs, path::PathBuf};
 fn main() -> anyhow::Result<()> {
-    let mut paths = std::env::args_os().skip(1).map(PathBuf::from);
+    let mut args = std::env::args_os().skip(1).peekable();
+    let trusted = args.peek().is_some_and(|arg| arg == "--trusted-fixtures");
+    if trusted {
+        args.next();
+    }
+    let mut paths = args.map(PathBuf::from);
     let store = Store::new(paths.next().expect("specify an output directory"))?;
     let catalog = paths
-        .map(|p| store.import(&p))
+        .map(|p| {
+            store.import(&p).or_else(|e| {
+                if !trusted {
+                    return Err(e);
+                }
+                let review = e.downcast::<minazuki::catalog::Review>()?;
+                store.import_approved(&p, &review.0)
+            })
+        })
         .collect::<anyhow::Result<Vec<_>>>()?;
     fs::write(store.0.join("catalog.json"), serde_json::to_vec(&catalog)?)?;
     let controls: std::collections::BTreeMap<_, _> =

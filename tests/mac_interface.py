@@ -94,6 +94,11 @@ with sync_playwright() as pw:
     page.click('#apply')
     assert page.evaluate('received.at(-1)')==dict(type='apply',id='')
     assert not page.is_disabled('#clicks')
+    page.evaluate("()=>{model.prefs.papers[0].locked=true;publish()}")
+    page.click('[data-id="'+'a'*32+'"]')
+    assert page.is_visible('#blockedHint') and page.is_disabled('#apply')
+    assert page.locator('iframe').count()==0
+    print('Mac blocked legacy web preview and activation.')
     for width,height in [(1010,702),(840,600),(620,460)]:
         page.set_viewport_size(dict(width=width,height=height))
         assert page.evaluate("document.documentElement.scrollWidth<=window.innerWidth")

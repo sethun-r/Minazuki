@@ -12,7 +12,7 @@ function preview(){
  $('try').hidden=$('switch').hidden=!!paper;
  $('try').disabled=$('switch').disabled=paused;
  $('switch').textContent=red?'Switch to monochrome':'Switch to red';
- $('previewName').textContent=paper?.name||'Minazuki';
+ $('previewName').textContent=paper?.locked?'Web content blocked':paper?.name||'Minazuki';
  window.minazuki.configure({type:'scene',paper,settings:prefs.sliders,neutral:prefs.neutral,red,paused});
 }
 function flip(){
@@ -67,7 +67,7 @@ const appearance=window.appearanceEditor($('custom'),$('brightness'),option);
 function library(){
  if(tab==='art')selected=prefs.active;
  const items=[builtin,...prefs.papers];
- const next=JSON.stringify(items.map(x=>[x.id,x.name,x.kind]));
+ const next=JSON.stringify(items.map(x=>[x.id,x.name,x.kind,x.locked]));
  if(next!==stamp){
   stamp=next;
   $('collection').replaceChildren(...items.map(p=>{
@@ -79,7 +79,7 @@ function library(){
    const caption=document.createElement('span'); caption.className='caption';
    const title=document.createElement('b');title.textContent=p.name;
    const label=document.createElement('small');
-   label.textContent=({'built-in':'Built-in',web:'Web',video:'Video',image:'Image'})[p.kind];
+   label.textContent=p.locked?'Web · blocked':({'built-in':'Built-in',web:'Web',video:'Video',image:'Image'})[p.kind];
    caption.append(title,label);button.append(icon,caption);
    button.onclick=()=>{selected=p.id; library();preview();};
    return button;
@@ -89,9 +89,12 @@ function library(){
  const paper=current();
  $('selectedName').textContent=paper?.name||'Minazuki';
  $('apply').textContent=selected===prefs.active?'Current wallpaper':'Set wallpaper';
- $('apply').disabled=selected===prefs.active;
+ $('blockedHint').hidden=!paper?.locked;
+ if(paper?.locked)$('apply').textContent='Blocked';
+ $('apply').disabled=selected===prefs.active||!!paper?.locked;
  $('custom').hidden=$('remove').hidden=!paper;
  $('originalHint').hidden=!!paper;
+ if(paper?.locked)$('custom').hidden=true;
  appearance.render(tab==='art',paper,liveControls);
  if(!paper)return;
  $('fitRow').hidden=paper.kind==='web';

@@ -10,7 +10,7 @@ use anyhow::{Context, Result};
 use desktop::Desktop;
 use minazuki::{
     brand::{Brand, PROFILES},
-    catalog::{Paper, Store},
+    catalog::{Paper, Review, Store},
     model::{Mode, Options, Reading},
 };
 pub use platform::alert;
@@ -61,8 +61,12 @@ pub fn run(quiet: bool) -> Result<()> {
     outcome
 }
 
+enum ImportEvent {
+    Review(String, mpsc::SyncSender<bool>),
+    Done(Result<Box<Paper>, String>),
+}
 struct Imports {
-    rx: Receiver<Result<Paper, String>>,
+    rx: Receiver<ImportEvent>,
     added: usize,
     errors: Vec<String>,
 }
@@ -129,6 +133,9 @@ impl App {
                 ..Options::default()
             }
         });
+        if notice.is_empty() && options.papers.iter().any(|p| p.locked) {
+            notice="Web wallpapers from older versions or changed files are blocked. Add a trusted original again to enable it.".into();
+        }
         let power = power::Provider::start(options.brand);
         let now = Instant::now();
         Ok(Self {
@@ -371,20 +378,39 @@ impl App {
             let mut added = 0;
             for file in files {
                 if added >= left {
-                    let _ = tx.send(Err("Remove a wallpaper before adding more than 500.".into()));
+                    let _ = tx.send(ImportEvent::Done(Err(
+                        "Remove a wallpaper before adding more than 500.".into(),
+                    )));
                     break;
                 }
-                let result = store.import(&file).map_err(|e| {
-                    format!(
-                        "{} — {e}",
-                        file.file_name().unwrap_or_default().to_string_lossy()
-                    )
-                });
+                let result = store
+                    .import(&file)
+                    .or_else(|err| {
+                        let review = err.downcast::<Review>()?;
+                        let (reply, answer) = mpsc::sync_channel(1);
+                        let name = file
+                            .file_name()
+                            .unwrap_or_default()
+                            .to_string_lossy()
+                            .into_owned();
+                        if tx.send(ImportEvent::Review(name, reply)).is_err()
+                            || !answer.recv().unwrap_or(false)
+                        {
+                            anyhow::bail!("Web import cancelled.");
+                        }
+                        store.import_approved(&file, &review.0)
+                    })
+                    .map_err(|e| {
+                        format!(
+                            "{} — {e}",
+                            file.file_name().unwrap_or_default().to_string_lossy()
+                        )
+                    });
                 if result.is_ok() {
                     added += 1
                 }
-                if let Err(err) = tx.send(result) {
-                    if let Ok(p) = err.0 {
+                if let Err(err) = tx.send(ImportEvent::Done(result.map(Box::new))) {
+                    if let ImportEvent::Done(Ok(p)) = err.0 {
                         let _ = store.remove(&p.id);
                     }
                     break;
@@ -400,14 +426,21 @@ impl App {
         let mut changed = false;
         loop {
             match imports.rx.try_recv() {
-                Ok(Ok(p)) => {
+                Ok(ImportEvent::Review(name, reply)) => {
+                    let trusted = self
+                        .ui
+                        .as_ref()
+                        .is_some_and(|(_, w)| w.visible() && platform::confirm_web(w.0, &name));
+                    let _ = reply.send(trusted);
+                }
+                Ok(ImportEvent::Done(Ok(p))) => {
                     self.recent = p.id.clone();
-                    self.options.papers.insert(0, p);
+                    self.options.papers.insert(0, *p);
                     imports.added += 1;
                     self.import_number += 1;
                     changed = true
                 }
-                Ok(Err(e)) => {
+                Ok(ImportEvent::Done(Err(e))) => {
                     log(&e);
                     imports.errors.push(e)
                 }
@@ -641,7 +674,7 @@ impl App {
         if mode != Mode::Unknown {
             self.last_mode = mode
         }
-        let chosen = o.active(self.last_mode);
+        let chosen = o.active(self.last_mode).filter(|p| !p.locked);
         let current = chosen.map_or("", |p| p.id.as_str());
         if self.active_id != current {
             self.active_id = current.into();
@@ -655,7 +688,9 @@ impl App {
         let imported = chosen.is_some() && !self.missing;
         self.sync_desktop(imported);
         let o = &self.options;
-        let p = o.active(self.last_mode).filter(|_| !self.missing);
+        let p = o
+            .active(self.last_mode)
+            .filter(|p| !p.locked && !self.missing);
         let live = p.filter(|_| !self.broken);
         let active = live.map_or("", |p| p.id.as_str());
         let style = p.filter(|_| !self.broken).map_or_else(

@@ -1,7 +1,7 @@
 name: macOS universal build and tests
 on:
   push:
-    branches: [main, wallpaper-appearance]
+    branches: [main, secure-imports]
   workflow_dispatch:
 permissions:
   contents: read
@@ -9,7 +9,7 @@ jobs:
   universal:
     name: Build the universal app and test on Intel
     # A release promotion reuses the exact archive that passed on both Macs.
-    if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release Minazuki v2.2.0')) }}
+    if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release Minazuki v2.2.1')) }}
     runs-on: macos-15-intel
     timeout-minutes: 18
     steps:

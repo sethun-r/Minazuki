@@ -11,7 +11,7 @@
 <body>
 <header>
  <img src="../ui/mark.svg" width="42" height="42" alt="">
- <h1>Minazuki <small>v2.2.0</small></h1>
+ <h1>Minazuki <small>v2.2.1</small></h1>
  <div class="spacer"></div>
  <span id="state" aria-live="polite">Starting</span>
  <button id="pause" class="action">Pause</button>
@@ -49,6 +49,7 @@
    <div class="picker" id="collection" role="group" aria-label="Choose wallpaper"></div>
    <div id="editor">
     <div class="pair"><b id="selectedName"></b><button id="remove" class="link">Remove</button></div>
+    <p id="blockedHint" hidden>Web content blocked. This copy predates security checks or its files changed. Add the original again only if you trust its source.</p>
     <p id="originalHint">Click the preview to try the color transition. You can adjust the animation and effects in Appearance.</p>
     <section id="custom" hidden>
      <label class="switchrow" id="mouseRow"><span>Mouse interaction</span><input type="checkbox" role="switch" id="mouseInteraction"></label>

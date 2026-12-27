@@ -31,6 +31,17 @@ pub fn alert(s: &str) {
         );
     }
 }
+pub fn confirm_web(hwnd: HWND, name: &str) -> bool {
+    let prompt=wide(&format!("Allow this web wallpaper to run JavaScript in the preview and on your desktop?\n\n{name}\n\nMinazuki cannot verify who made it. Choose No unless you trust the source."));
+    unsafe {
+        MessageBoxW(
+            hwnd,
+            prompt.as_ptr(),
+            w!("Trust this web wallpaper?"),
+            MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2,
+        ) == IDYES
+    }
+}
 pub fn confirm(hwnd: HWND, name: &str) -> bool {
     let prompt=wide(&format!("Remove “{name}” from Minazuki? Your original file stays in place. Any mode using this copy will switch back to Minazuki."));
     unsafe {

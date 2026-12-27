@@ -1,4 +1,4 @@
-MINAZUKI 2.2.0   /   Windows 11 x64
+MINAZUKI 2.2.1   /   Windows 11 x64
 
 INSTALL OR UPDATE
 1. Extract the ZIP. Open Minazuki-Setup.exe and finish setup.
@@ -30,8 +30,8 @@ ADD YOUR OWN LIVE WALLPAPER
 
 COSMO MEDIA PLAYER PRO v1.02
 Choose Add wallpaper, select the original DesktopHut ZIP and choose Use
-for all modes. The wallpaper is a separate download. Existing imports
-are recognized when the app opens. Edited project files may run in demo
+for all modes. The wallpaper is a separate download. Approve the prompt
+only for a trusted source. Edited project files may run in demo
 mode. Look for Windows media under Mouse interaction.
 
 Play a song in a player that appears in Windows media controls. Windows
@@ -75,7 +75,15 @@ web projects from sources you trust. External sites, executable wallpapers
 and proprietary scene packages are unsupported. Some web projects need
 special wallpaper-engine APIs, internet access or unsupported assets and may
 not render. Pausing is best effort for custom script timers and web projects.
-Limits are 500 wallpapers, 4096 entries per ZIP and 2 GB extracted per ZIP.
+Minazuki checks archives before writing files. An executable, a link, an
+unsafe path or any unsupported project file blocks the whole ZIP. A media
+project keeps only the selected video or image. Use a standard ZIP with
+up to 4096 entries and 2 GiB of uncompressed data. Web projects have a
+256 MiB limit and each UTF-8 text file has an 8 MiB limit.
+
+Web wallpapers can run JavaScript. Choose No unless you trust the source.
+The checks cannot prove all scripts are safe. Older web copies stay blocked.
+Add a trusted original again to make a new copy with its own settings.
 
 Minazuki stores local copies under %LOCALAPPDATA%\Minazuki\Wallpapers.
 Make sure you have enough free space. Keep your original files elsewhere.

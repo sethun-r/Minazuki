@@ -20,7 +20,13 @@
     NSString *source=@"<!doctype html><body><button>Test</button><script>parent.postMessage('import-loaded','*');</script>";
     [source writeToFile:file atomically:YES encoding:NSUTF8StringEncoding error:nil];
     [self check:self.scene script:@"window.addEventListener('message',e=>{if(e.data==='import-loaded')window.loaded=true});true" then:^{
-        [self importFile:file];
+        NSDictionary *check=core(@{@"op":@"importFile",@"root":self.root,@"source":file});
+        NSString *library=[self.root stringByAppendingPathComponent:@"Wallpapers"];
+        if ([check[@"review"] length]!=64 || check[@"paper"] ||
+            [NSFileManager.defaultManager contentsOfDirectoryAtPath:library error:nil].count)
+            [self failTest:@"Web import did not wait for consent"];
+        NSLog(@"MAC PASS. Web import produced no files before consent.");
+        [self importFile:file approval:check[@"review"]];
         [self later:2.5 perform:^{
             [self check:self.scene script:@"window.loaded===true && document.querySelector('iframe')?.style.pointerEvents==='auto'" then:^{
                 NSString *edit=@"document.querySelector('[data-tab=art]').click();"

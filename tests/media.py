@@ -9,6 +9,8 @@ for p,title in zip(catalog,['H.264 sample','WebM sample','GIF sample','WebP samp
 mp4,video,gif,webp,web=catalog
 assets={p['id']+'.paper.example':folder/p['id'] for p in catalog}
 assets['minazuki.example']=root
+web_base=folder/web['id']
+web_index=json.loads((web_base/'assets.json').read_text())
 def check(tab,expr,arg=None,timeout=7000):
     import time
     until=time.monotonic()+timeout/1000
@@ -19,14 +21,16 @@ def check(tab,expr,arg=None,timeout=7000):
 def intercept(route):
     uri=url.urlsplit(route.request.url)
     base=assets.get(uri.hostname);rel=url.unquote(uri.path).lstrip('/')
+    original=rel
+    if base==web_base:rel=web_index.get(rel,'missing')+'.asset'
     if not base or not (base/rel).is_file() or base not in (base/rel).resolve().parents:
         route.fulfill(status=404,body='');return
     f=base/rel
     data=f.read_bytes()
-    mime=mimetypes.guess_type(f)[0] or 'application/octet-stream'
+    mime=mimetypes.guess_type(original)[0] or 'application/octet-stream'
     headers={'content-type':mime,'cache-control':'no-store','accept-ranges':'bytes','x-content-type-options':'nosniff'}
     if uri.hostname!='minazuki.example' and mime=='text/html':
-        headers['content-security-policy']="default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: data:; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'none'; worker-src 'none'; frame-ancestors https://minazuki.example"
+        headers['content-security-policy']="default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: data:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'none'; frame-ancestors https://minazuki.example"
     rng=route.request.headers.get('range','')
     if rng:
         match=re.search(r'bytes=(\d+)-(\d*)',rng)
@@ -115,6 +119,15 @@ with sync_playwright() as pw:
     print('Rapid switching and missing file fallback passed.')
     page.goto('https://minazuki.example/ui/index.html')
     spec=dict(type='status',options=dict(sliders=dict(speed=100,transition=100,motion=100,fps=60,size=6,density=100,glow=100,light=100,fog=100,particles=100,blood=100),neutral=True,source='auto',performance='mono',pauseFull=True,papers=[video,web],silentPaper='',turboPaper=video['id'],performancePaper=''),activeId='',red=False,mode='Silent',source='Power plan',style='Monochrome',startup=True,saveState='Saved',status='Running',notice='',importNumber=0)
+    page.evaluate('t=>emit(t)',spec)
+    web['locked']=True
+    page.evaluate('t=>emit(t)',spec)
+    page.click('#collection button:nth-child(3)')
+    assert page.is_visible('#blockedHint') and page.is_disabled('#useAll')
+    assert page.locator('iframe').count()==0
+    assert page.evaluate("['silent','performance','turbo'].every(mode=>document.getElementById(mode+'Paper').options[2].disabled)")
+    print('Windows blocked legacy web preview and power-mode assignment.')
+    web['locked']=False
     page.evaluate('t=>emit(t)',spec)
     page.click('#add');assert page.evaluate("events.at(-1).type==='import'")
     page.click('#collection button:nth-child(2)')

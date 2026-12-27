@@ -29,7 +29,7 @@ type Args = ICoreWebView2WebResourceRequestedEventArgs;
 type WinResult<T> = windows::core::Result<T>;
 const PANEL: &str = "https://minazuki.example/ui/index.html";
 const WALL: &str = "https://minazuki.example/wallpaper/index.html";
-const CSP:&str="Content-Security-Policy: default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: data:; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'none'; worker-src 'none'; frame-ancestors https://minazuki.example\r\n";
+const CSP:&str="Content-Security-Policy: default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: data:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'none'; frame-ancestors https://minazuki.example\r\n";
 
 #[derive(Default, Deserialize)]
 #[serde(default)]
@@ -262,6 +262,17 @@ impl Page {
                 })),
                 &mut token,
             )?;
+            // Do not hand off a wallpaper link to a registered external app.
+            core.cast::<ICoreWebView2_18>()?
+                .add_LaunchingExternalUriScheme(
+                    &LaunchingExternalUriSchemeEventHandler::create(Box::new(|_, a| {
+                        if let Some(a) = a {
+                            a.SetCancel(true)?
+                        }
+                        Ok(())
+                    })),
+                    &mut token,
+                )?;
             core.cast::<ICoreWebView2_4>()?.add_DownloadStarting(
                 &DownloadStartingEventHandler::create(Box::new(|_, a| {
                     if let Some(a) = a {

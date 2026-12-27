@@ -119,8 +119,7 @@ impl Options {
         o.papers
             .retain_mut(|p| p.normalize() && seen.insert(p.id.clone()) && seen.len() <= 500);
         for p in &mut o.papers {
-            store.load_controls(p);
-            p.cosmo = store.is_cosmo(p)
+            store.register(p)
         }
         for id in [
             &mut o.silent_paper,
@@ -171,7 +170,7 @@ impl Options {
         self.papers.iter().find(|p| p.id == id)
     }
     pub fn assign(&mut self, mode: &str, id: &str) -> bool {
-        if !id.is_empty() && self.find(id).is_none() {
+        if !id.is_empty() && self.find(id).is_none_or(|p| p.locked) {
             return false;
         }
         match mode {
