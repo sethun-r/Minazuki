@@ -8,6 +8,7 @@ InstallDir "$LOCALAPPDATA\Programs\Minazuki"
 RequestExecutionLevel user
 ManifestDPIAware True
 SetCompressor /SOLID lzma
+AllowSkipFiles off
 ShowInstDetails nevershow
 ShowUninstDetails nevershow
 BrandingText "Minazuki  2.2.1"
@@ -54,10 +55,13 @@ FunctionEnd
 !macro StopApp
  ${If} ${FileExists} "$INSTDIR\Minazuki.exe"
   retry_close:
+  StrCpy $0 1
   ClearErrors
   ExecWait '"$INSTDIR\Minazuki.exe" --exit' $0
-  ${If} $0 == 1
-    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Exit Minazuki in the system tray, then click Retry." IDRETRY retry_close
+  ${If} ${Errors}
+  ${OrIf} $0 != 0
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Exit Minazuki in the system tray, then click Retry." /SD IDCANCEL IDRETRY retry_close
+    SetErrorLevel 1
     Abort
   ${EndIf}
   Sleep 350
@@ -69,7 +73,27 @@ Section "Install"
  ReadRegStr $1 HKCU "${REGAPP}" "DisplayVersion"
  !insertmacro StopApp
  SetOutPath "$INSTDIR"
- File /r "target\payload\*"
+ ; Stage the new executable alongside the existing file. Replace it in one
+ ; operation after extracting the assets. A busy executable must never cause
+ ; silent setup to report a successful security update with the old binary.
+ SetOverwrite on
+ File /oname=Minazuki.next "target\payload\Minazuki.exe"
+ File /r /x Minazuki.exe "target\payload\*"
+ retry_replace:
+ StrCpy $3 32
+ try_replace:
+ System::Call 'kernel32::MoveFileExW(w "$INSTDIR\Minazuki.next", w "$INSTDIR\Minazuki.exe", i 9) i .r2'
+ IntCmp $2 0 still_busy installed installed
+ still_busy:
+ Sleep 250
+ IntOp $3 $3 - 1
+ IntCmp $3 0 replace_failed replace_failed try_replace
+ replace_failed:
+ MessageBox MB_RETRYCANCEL|MB_ICONSTOP "Minazuki could not be updated. Close the app and click Retry." /SD IDCANCEL IDRETRY retry_replace
+ Delete "$INSTDIR\Minazuki.next"
+ SetErrorLevel 1
+ Abort
+ installed:
  ; Retire only the v1 application binaries after installing the replacement.
  Delete "$INSTDIR\Minazuki.exe.config"
  Delete "$INSTDIR\Microsoft.Web.WebView2.WinForms.dll"
@@ -105,6 +129,7 @@ Section "Uninstall"
  Delete "$DESKTOP\Minazuki.lnk"
  Delete "$SMPROGRAMS\Minazuki.lnk"
  Delete "$INSTDIR\Minazuki.exe"
+ Delete "$INSTDIR\Minazuki.next"
  Delete "$INSTDIR\Minazuki.exe.config"
  Delete "$INSTDIR\Microsoft.Web.WebView2.WinForms.dll"
  Delete "$INSTDIR\Microsoft.Web.WebView2.Core.dll"

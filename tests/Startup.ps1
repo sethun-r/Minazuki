@@ -111,13 +111,20 @@ Set-Content $paper '<!doctype html><title>Local wallpaper</title>' -Encoding UTF
     ConvertTo-Json -Depth 4 | Set-Content $settings -Encoding UTF8
 $hash = (Get-FileHash $settings).Hash
 $paperHash = (Get-FileHash $paper).Hash
+$expected = (Get-FileHash 'target\payload\Minazuki.exe').Hash
+Write-Host "SMOKE Upgrading from $legacy to $installer. Expected app SHA-256 $expected"
+if ((Get-Item 'target\payload\Minazuki.exe').VersionInfo.ProductVersion -ne '2.2.1') { throw 'Wrong build payload' }
 Install-PackageUnderTest $installer
 if (!$old.WaitForExit(5000)) { throw 'The previous process did not exit' }
 if ((Get-Item $exe).VersionInfo.ProductVersion -ne '2.2.1') { throw 'Wrong Rust version' }
 foreach ($oldFile in 'NAudio.Core.dll','NAudio.Wasapi.dll','Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll','Minazuki.exe.config','runtimes\win-x64\native\WebView2Loader.dll') {
     if (Test-Path (Join-Path $dir $oldFile)) { throw "Left a v1 dependency on disk. $oldFile" }
 }
-if ((Get-FileHash $exe).Hash -ne (Get-FileHash target\payload\Minazuki.exe).Hash) { throw 'Unexpected installed binary' }
+if ((Get-FileHash $exe).Hash -ne $expected) { throw 'Unexpected installed binary' }
+if (Test-Path (Join-Path $dir 'Minazuki.next')) { throw 'Replacement was not finalized' }
+foreach ($asset in 'web\ui\index.html','web\ui\settings.js','web\wallpaper\js\player.js') {
+    if ((Get-FileHash (Join-Path $dir $asset)).Hash -ne (Get-FileHash (Join-Path 'target\payload' $asset)).Hash) { throw "Stale installed asset $asset" }
+}
 Write-Host 'SMOKE Verified native payload and v1 cleanup.'
 Test-SettingsWindow
 Test-SettingsWindow -FromTray
